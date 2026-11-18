@@ -101,7 +101,6 @@
         </table>
       </div>
     </div>
-    <SettingsMFA v-if="showMFA" @close="showMFA = false" :data="data" />
     <CommonPopup ref="popup" />
   </div>
 </template>
