@@ -35,7 +35,7 @@
         </div>
       </div>
       <!-- Alarm & Connectivity -->
-      <div class="flex w-full px-2 pb-4" @click="filtersComp.updateDrop">
+      <div class="flex w-full px-2 pb-4" @click="filterRef.toggleView()">
         <!-- Alarm -->
         <div class="w-8/12 mx-2 bg-new-blue/10 border border-new-blue/30 rounded-lg px-4 py-3">
           <span class="font-montserrat font-semibold text-white/90"
@@ -61,7 +61,7 @@
         </div>
       </div>
       <!-- Tickets & Hardware -->
-      <div class="ticket flex h-fit w-full px-2 pb-4" @click="filtersComp.updateDrop">
+      <div class="ticket flex h-fit w-full px-2 pb-4" @click="filterRef.toggleView()">
         <div class="flex flex-col w-8/12 mx-2">
           <div class="w-full mb-4 bg-new-blue/10 border border-new-blue/30 rounded-lg px-4 py-3">
             <span class="font-montserrat font-semibold text-white/90"

@@ -140,7 +140,7 @@ async function loadData(raw = false, unregistered=false) {
         router.push("/");
       }, 5000);
     }
-    notifications.add({
+    add({
       title: `Fetch Error ${error.value.statusCode ?? ""}`.trim(),
       text: error.value.statusMessage || error.value.message || "Could not load device status.",
       color: "red",
@@ -149,7 +149,7 @@ async function loadData(raw = false, unregistered=false) {
     return;
   }
   if (devices.value?.statusCode !== 200 || !Array.isArray(devices.value.data)) {
-    notifications.add({
+    add({
       title: `Fetch Error ${devices.value?.statusCode ?? ""}`.trim(),
       text: devices.value?.statusMessage || "The status API returned no device data.",
       color: "red",
