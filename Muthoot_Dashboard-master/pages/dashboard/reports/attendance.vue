@@ -125,6 +125,7 @@
 import { useNotificationsStore } from "@/store/notifications";
 import Filters from "~/components/Reports/Filters.vue";
 const config = useRuntimeConfig();
+const router = useRouter();
 definePageMeta({
   layout: "dashboard",
 });
@@ -314,32 +315,25 @@ async function loadData() {
   return;
 }
 async function downloadCSV() {
-  window.location.href = `${
-    config.public.api
-  }/api/reports/attendance/download?token=${localStorage.getItem("token")}`;
-  // try {
-  //   const { data, error } = await useFetch(
-  //     `${config.public.api}/api/reports/attendance/download`,
-  //     {
-  //       headers: {
-  //         authorization: `${localStorage.getItem("token")}`,
-  //       },
-  //     }
-  //   );
-  //   if (error.value) {
-  //     if (error.value.statusCode === 401) {
-  //       setTimeout(() => {
-  //         router.push("/");
-  //       }, 5000);
-  //     }
-  //     console.log(error.value);
-  //     return;
-  //   }
-  // } catch (error) {
-  //   setTimeout(() => {
-  //     router.push("/");
-  //   }, 5000);
-  // }
+  const response = await fetch(
+    `${config.public.api}/api/reports/attendance/download`,
+    {
+      headers: {
+        authorization: localStorage.getItem("token") || "",
+      },
+    }
+  );
+  if (!response.ok) {
+    if (response.status === 401) router.push("/");
+    return;
+  }
+
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "attendance.csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 loadData();
 </script>

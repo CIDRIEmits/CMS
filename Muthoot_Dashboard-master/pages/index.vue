@@ -22,7 +22,7 @@
           </div>
         </div>
         <div v-if="!twoFA && !setPassword" class="mt-5 text-white font-quicksand">
-          <h1 class="text-md pb-1">Username</h1>
+          <h1 class="text-md pb-1">Email</h1>
           <input
             type="text"
             v-model="details.username"
@@ -185,7 +185,6 @@ async function handleSetPassword() {
       return;
     }
     loadingCheck.value = true;
-    console.log(localStorage.getItem("token"));
     const { data, error } = await useFetch(
       `${config.public.api}/api/userPassword`,
       {
@@ -275,7 +274,6 @@ async function handleSubmit() {
       details.value.password = "";
       loadingCheck.value = false;
     } else if (data.value) {
-      console.log(data.value);
       if (data.value.statusMessage === "setPassword") {
         localStorage.setItem("token", data.value.user.token);
         localStorage.setItem("user", JSON.stringify(data.value.user));

@@ -24,7 +24,7 @@ router.post("/", async (req, res) => {
         .status(200)
         .json({ statusCode: 200, statusMessage: "success", user: user.data });
     } else {
-      res.status(404).json({ ...user });
+      res.status(user.statusCode).json({ ...user });
     }
 });
 

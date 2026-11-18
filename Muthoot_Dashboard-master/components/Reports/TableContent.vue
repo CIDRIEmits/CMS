@@ -27,10 +27,15 @@
         {{ item.level }}
       </span>
     </td>
-    <td
-      v-html="processMessage(item.message)"
-      class="py-3 font-normal text-white/80"
-    ></td>
+    <td class="py-3 font-normal text-white/80">
+      <template
+        v-for="(part, index) in formatMessage(item.message)"
+        :key="index"
+      >
+        <span v-if="index"> </span>
+        <span :class="part.className">{{ part.text }}</span>
+      </template>
+    </td>
     <td class="py-3 capitalize">
       {{ item.duration ? dateFormat(item.duration) : "Unknown" }}
     </td>
@@ -39,30 +44,7 @@
 <script setup>
 const { item, key, branch } = defineProps(["item", "key", "branch"]);
 import moment from "moment";
-import { h } from "vue";
-const VNode = () => h("div", { class: props.class, innerHTML: props.HTML });
-function processMessage(message) {
-  let msg = message.split(" ");
-  for (let i = 0; i < msg.length; i++) {
-    if (!msg[i].includes(":")) continue;
-    let [k, value] = msg[i].split(":");
-    let typ = "font-normal";
-    let color = "text-white";
-    if (k[0] == "b") {
-      typ = "font-bold";
-    }
-    if (k[1] == "G") {
-      color = "text-m-green";
-    } else if (k[1] == "Y") {
-      color = "text-m-yellow";
-    } else if (k[1] == "R") {
-      color = "text-m-red";
-    }
-    msg[i] = `<span class="${typ} ${color}">${value}</span>`;
-  }
-  msg[0] = msg[0] + ":";
-  return msg.join(" ");
-}
+import { formatReportMessage } from "~/utils/reportMessage.mjs";
 
 function dateFormat(time1) {
   let dateList = [];

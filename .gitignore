@@ -30,3 +30,11 @@ mqtt-diagnostics/postgres-data/
 .DS_Store
 Thumbs.db
 *.swp
+
+#markdown files
+DEPLOYMENT.md
+run-local.cmd
+
+# Local-only internal progress log
+BUG_FIX_LOG.md
+TECHNICAL_BUG_TIMELINE.md

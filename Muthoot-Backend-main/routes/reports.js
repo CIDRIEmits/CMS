@@ -169,7 +169,8 @@ router.get(
 );
 
 router.get("/attendance/download", async (req, res) => {
-  const token = req.query.token;
+  // shortcut: keep query-token auth during rollout; remove after the updated frontend is deployed.
+  const token = req.headers.authorization || req.query.token;
   if (!token) {
     return res
       .status(401)

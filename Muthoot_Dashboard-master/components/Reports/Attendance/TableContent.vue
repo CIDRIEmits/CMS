@@ -1,4 +1,3 @@
-import { Timestamp } from 'mongodb';
 <template>
   <tr
     :key="key"
@@ -48,30 +47,6 @@ import { Timestamp } from 'mongodb';
 const { item, key, branch } = defineProps(["item", "key", "branch"]);
 console.log(item);
 import moment from "moment-timezone";
-import { h } from "vue";
-const VNode = () => h("div", { class: props.class, innerHTML: props.HTML });
-function processMessage(message) {
-  let msg = message.split(" ");
-  for (let i = 0; i < msg.length; i++) {
-    if (!msg[i].includes(":")) continue;
-    let [k, value] = msg[i].split(":");
-    let typ = "font-normal";
-    let color = "text-white";
-    if (k[0] == "b") {
-      typ = "font-bold";
-    }
-    if (k[1] == "G") {
-      color = "text-m-green";
-    } else if (k[1] == "Y") {
-      color = "text-m-yellow";
-    } else if (k[1] == "R") {
-      color = "text-new-blue";
-    }
-    msg[i] = `<span class="${typ} ${color}">${value}</span>`;
-  }
-  msg[0] = msg[0] + ":";
-  return msg.join(" ");
-}
 
 function dateFormat(time1) {
   let dateList = [];
