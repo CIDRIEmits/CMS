@@ -98,25 +98,21 @@ const dummyTasks = [
 ];
 
 async function closeApiCall(slNo){
-  const { data, error } = await useFetch(
-    `${config.public.api}/api/tasks/close/${slNo}`,
-    {
+  let result;
+  try {
+    result = await $fetch(`${config.public.api}/api/tasks/close/${slNo}`, {
       method: "POST",
-      headers: {
-        authorization: `${localStorage.getItem("token")}`,
-      },
-    }
-  );
-
-  if (error.value) {
+      headers: { authorization: `${localStorage.getItem("token")}` },
+    });
+  } catch (error) {
     add({
-      title: `Error ${error.value.statusCode}`,
-      text: error.value.data.statusMessage,
+      title: `Error ${error.statusCode ?? ""}`.trim(),
+      text: error.data?.statusMessage || error.statusMessage || error.message || "Task could not be closed.",
       color: "red",
     });
     return;
   }
-  if (data.value.statusCode === 200) {
+  if (result?.statusCode === 200) {
     add({
       title: "Task Closed",
       text: "Task has been closed successfully",
@@ -133,26 +129,24 @@ async function closeApiCall(slNo){
 }
 
 async function claimApiCall(slNo, note) {
-  const { data, error } = await useFetch(
-    `${config.public.api}/api/tasks/claim/${slNo}`,
-    {
+  let result;
+  try {
+    result = await $fetch(`${config.public.api}/api/tasks/claim/${slNo}`, {
       method: "POST",
       headers: {
         authorization: `${localStorage.getItem("token")}`,
       },
-      body: JSON.stringify({ note }),
-    }
-  );
-
-  if (error.value) {
+      body: { note },
+    });
+  } catch (error) {
     add({
-      title: `Error ${error.value.statusCode}`,
-      text: error.value.data.statusMessage,
+      title: `Error ${error.statusCode ?? ""}`.trim(),
+      text: error.data?.statusMessage || error.statusMessage || error.message || "Task could not be claimed.",
       color: "red",
     });
     return;
   }
-  if (data.value.statusCode === 200) {
+  if (result?.statusCode === 200) {
     add({
       title: "Task Claimed",
       text: "Task has been claimed successfully",
@@ -230,66 +224,52 @@ async function handleClaim(slNo) {
 }
 
 async function loadData() {
-  const {
-    data: items,
-    refresh,
-    error,
-  } = await useFetch(`${config.public.api}/api/status`, {
-    headers: {
-      authorization: `${localStorage.getItem("token")}`,
-    },
-  });
-  const { data: taskData, error: taskError } = await useFetch(
-    `${config.public.api}/api/backlogs`,
-    {
-      headers: {
-        authorization: `${localStorage.getItem("token")}`,
-      },
+  const headers = { authorization: `${localStorage.getItem("token")}` };
+  let items;
+  let taskData;
+  try {
+    items = await $fetch(`${config.public.api}/api/status`, { headers });
+    taskData = await $fetch(`${config.public.api}/api/backlogs`, { headers });
+  } catch (error) {
+    const statusCode = error.statusCode ?? error.response?.status;
+    if (statusCode === 401) {
+      setTimeout(() => router.push("/"), 5000);
     }
-  );
-
-  if (taskError.value) {
     add({
-      title: `Fetch Error ${taskError.value.statusCode}`,
-      text: taskError.value.statusMessage,
+      title: `Fetch Error ${statusCode ?? ""}`.trim(),
+      text: error.data?.statusMessage || error.statusMessage || error.message || "Could not load backlog data.",
       color: "red",
     });
+    loading.value = false;
     return;
   }
-  userTasks.value = taskData.value.data.openGroups
+  if (items?.statusCode !== 200 || !Array.isArray(items.data)) {
+    add({
+      title: `Fetch Error ${items?.statusCode ?? ""}`.trim(),
+      text: items?.statusMessage || "The backlog API returned no data.",
+      color: "red",
+    });
+    loading.value = false;
+    return;
+  }
+  if (!Array.isArray(taskData?.data?.openGroups) || !Array.isArray(taskData?.data?.recentGroups)) {
+    add({
+      title: `Fetch Error ${taskData?.statusCode ?? ""}`.trim(),
+      text: taskData?.statusMessage || "The backlog API returned incomplete data.",
+      color: "red",
+    });
+    loading.value = false;
+    return;
+  }
+  userTasks.value = taskData.data.openGroups
     .filter(group => group.tasks.some(task => task.assigneeEmail === user.email && task.status !== 'closed'))
     .sort((a, b) => b.slNo - a.slNo);
-  allTasks.value = taskData.value.data.recentGroups.sort(
+  allTasks.value = taskData.data.recentGroups.sort(
     (a, b) => b.slNo - a.slNo
   );
   console.log(userTasks.value);
   console.log(allTasks.value);
-
-  if (error.value) {
-    if (error.value.statusCode === 401) {
-      setTimeout(() => {
-        // auth.clear();
-        router.push("/");
-      }, 5000);
-    }
-    add({
-      title: `Fetch Error ${error.value.statusCode}`,
-      text: error.value.statusMessage || error.value.message || "Could not load backlog data.",
-      color: "red",
-    });
-    loading.value = false;
-    return;
-  }
-  if (items.value?.statusCode !== 200 || !Array.isArray(items.value.data)) {
-    add({
-      title: `Fetch Error ${items.value?.statusCode ?? ""}`.trim(),
-      text: items.value?.statusMessage || "The backlog API returned no data.",
-      color: "red",
-    });
-    loading.value = false;
-    return;
-  }
-  data.value = items.value.data;
+  data.value = items.data;
   loadCharts();
   loading.value = false;
 }
