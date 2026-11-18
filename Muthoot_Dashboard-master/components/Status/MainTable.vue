@@ -24,10 +24,12 @@
           @dropDown="handleDrop(item.mac_id)"
         />
       </tbody>
-      <tbody class="w-full relative" v-else>
-        <div class="text-white/80 rounded-lg w-full absolute flex mt-8">
-          <span class="mx-auto">No data available</span>
-        </div>
+      <tbody v-else>
+        <tr>
+          <td class="text-white/80 rounded-lg py-8 text-center" colspan="10">
+            No data available
+          </td>
+        </tr>
       </tbody>
     </table>
     <StatusModal

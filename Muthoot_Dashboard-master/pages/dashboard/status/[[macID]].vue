@@ -140,13 +140,24 @@ async function loadData(raw = false, unregistered=false) {
         router.push("/");
       }, 5000);
     }
-    console.log(error.value);
-    // if(popup.value) popup.value.update(`${error.value.statusCode} ${error.value.statusMessage}`, "red");
+    notifications.add({
+      title: `Fetch Error ${error.value.statusCode ?? ""}`.trim(),
+      text: error.value.statusMessage || error.value.message || "Could not load device status.",
+      color: "red",
+    });
+    loading.value = false;
     return;
   }
-  if (devices.value.statusCode === 200) {
-    data.value = devices.value.data;
+  if (devices.value?.statusCode !== 200 || !Array.isArray(devices.value.data)) {
+    notifications.add({
+      title: `Fetch Error ${devices.value?.statusCode ?? ""}`.trim(),
+      text: devices.value?.statusMessage || "The status API returned no device data.",
+      color: "red",
+    });
+    loading.value = false;
+    return;
   }
+  data.value = devices.value.data;
   if(unregistered){
     unregisteredToggle.value = !unregisteredToggle.value;
   }

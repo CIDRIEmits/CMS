@@ -48,14 +48,16 @@ const io = $io(localStorage.getItem("token"));
 const notification = useNotificationsStore();
 const notifications = computed(() => notification.notifications);
 const critical = computed(() => notification.critical);
-setInterval(() => {
+const cleanupTimer = setInterval(() => {
   notification.clean();
 }, 2500);
-// if (shouldConnect) {
-io.connect();
-// }
+if (shouldConnect) io.connect();
 let dueRefresh = false;
 let dueInterval = null;
+onBeforeUnmount(() => {
+  clearInterval(cleanupTimer);
+  io.disconnect();
+});
 // io.on("connect", () => {
 //   if(dueInterval) {
 //     clearInterval(dueInterval);

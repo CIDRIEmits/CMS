@@ -201,8 +201,12 @@ async function handleSetPassword() {
     );
     if (error.value) {
       popup.value.update(
-        `${error.value.data.statusCode} ${
-          error.value.data.statusMessage || error.value.data.statusText
+        `${error.value.data?.statusCode ?? error.value.statusCode ?? "Error"} ${
+          error.value.data?.statusMessage ||
+          error.value.data?.statusText ||
+          error.value.statusMessage ||
+          error.value.message ||
+          "Request failed. Please try again."
         }`,
         "red"
       );
@@ -234,8 +238,12 @@ async function handleTwoFA() {
     );
     if (error.value) {
       popup.value.update(
-        `${error.value.data.statusCode} ${
-          error.value.data.statusMessage || error.value.data.statusText
+        `${error.value.data?.statusCode ?? error.value.statusCode ?? "Error"} ${
+          error.value.data?.statusMessage ||
+          error.value.data?.statusText ||
+          error.value.statusMessage ||
+          error.value.message ||
+          "Request failed. Please try again."
         }`,
         "red"
       );
@@ -265,8 +273,12 @@ async function handleSubmit() {
     });
     if (error.value) {
       popup.value.update(
-        `${error.value.data.statusCode} ${
-          error.value.data.statusMessage || error.value.data.statusText
+        `${error.value.data?.statusCode ?? error.value.statusCode ?? "Error"} ${
+          error.value.data?.statusMessage ||
+          error.value.data?.statusText ||
+          error.value.statusMessage ||
+          error.value.message ||
+          "Request failed. Please try again."
         }`,
         "red"
       );

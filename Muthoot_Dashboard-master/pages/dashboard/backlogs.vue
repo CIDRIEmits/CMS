@@ -275,16 +275,24 @@ async function loadData() {
     }
     add({
       title: `Fetch Error ${error.value.statusCode}`,
-      text: error.value.statusMessage,
+      text: error.value.statusMessage || error.value.message || "Could not load backlog data.",
       color: "red",
     });
+    loading.value = false;
     return;
   }
-  if (items.value.statusCode === 200) {
-    data.value = items.value.data;
-    loadCharts();
+  if (items.value?.statusCode !== 200 || !Array.isArray(items.value.data)) {
+    add({
+      title: `Fetch Error ${items.value?.statusCode ?? ""}`.trim(),
+      text: items.value?.statusMessage || "The backlog API returned no data.",
+      color: "red",
+    });
     loading.value = false;
+    return;
   }
+  data.value = items.value.data;
+  loadCharts();
+  loading.value = false;
 }
 loadData();
 function loadCharts() {

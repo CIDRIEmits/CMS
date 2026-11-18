@@ -5,7 +5,7 @@
       class="flex-1 h-full w-full overflow-y-scroll"
       @click="headerRef.hideNotif"
     >
-      <CommonNotification />
+      <CommonNotification :shouldConnect="true" />
       <CommonServerStatus :shouldConnect="true" />
       <slot />
     </main>

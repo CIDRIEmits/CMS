@@ -2,7 +2,7 @@
   <div class="flex flex-col min-h-screen bg-m-black font-quicksand">
     <Header :title="route.path.split('/').reverse()[0]" />
     <main class="flex-1 h-full w-full">
-      <CommonNotification />
+      <CommonNotification :shouldConnect="true" />
       <CommonServerStatus />
       <slot />
     </main>

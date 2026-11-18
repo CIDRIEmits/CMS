@@ -150,14 +150,22 @@ async function loadData() {
     }
     add({
       title: `Fetch Error ${error.value.statusCode}`,
-      text: error.value.statusMessage,
+      text: error.value.statusMessage || error.value.message || "Could not load status data.",
       color: "red",
     });
+    loading.value = false;
     return;
   }
-  if (items.value.statusCode === 200) {
-    data.value = items.value.data;
+  if (items.value?.statusCode !== 200 || !Array.isArray(items.value.data)) {
+    add({
+      title: `Fetch Error ${items.value?.statusCode ?? ""}`.trim(),
+      text: items.value?.statusMessage || "The status API returned no device data.",
+      color: "red",
+    });
+    loading.value = false;
+    return;
   }
+  data.value = items.value.data;
   tempData = data.value;
   total.value = data.value.length || 0;
   loadCharts();
