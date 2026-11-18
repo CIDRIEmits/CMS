@@ -20,12 +20,12 @@ export default defineNuxtConfig({
       display: "standalone",
       background_color: "#ffffff",
       theme_color: "#000000",
-      icons: [64, 120, 144, 152, 192, 384, 512].map((size) => ({
+      icons: [{
         src: "/icon.png",
         type: "image/png",
-        sizes: `${size}x${size}`,
-        purpose: "any maskable",
-      })),
+        sizes: "67x67",
+        purpose: "any",
+      }],
     },
     generateSW: {
       clientsClaim: true,
@@ -66,7 +66,7 @@ export default defineNuxtConfig({
       link: [
         { rel: "manifest", href: "/manifest.webmanifest" },
         { rel: "shortcut icon", href: "/icon.png" },
-        { rel: "apple-touch-icon", href: "/icon.png", sizes: "512x512" },
+        { rel: "apple-touch-icon", href: "/icon.png", sizes: "67x67" },
       ],
       meta: [
         { name: "mobile-web-app-capable", content: "yes" },

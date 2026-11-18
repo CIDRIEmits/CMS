@@ -1,10 +1,9 @@
 <template>
   <tr
-    :key="key"
     :class="`relative ${
       !dropOpen ? 'cursor-pointer hover:bg-new-blue/20 bg-new-blue/10' : ''
     } h-16 border-b border-new-blue/20`"
-    @click="emit('dropDown', key)"
+    @click="emit('dropDown', item.mac_id)"
   >
     <td :class="`py-1.5 pl-8 ${dropOpen ? ' bg-new-blue/10' : ''} capitalize`">
       {{ item.branch?.Branch_Name ?? "--" }}
@@ -121,7 +120,7 @@
   </tr>
 </template>
 <script setup>
-const { item, dropOpen, key } = defineProps(["item", "dropOpen", "key"]);
+const { item, dropOpen } = defineProps(["item", "dropOpen"]);
 import moment from "moment";
 import Zones from "@/data/zones";
 

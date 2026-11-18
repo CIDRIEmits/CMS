@@ -21,7 +21,7 @@
           v-for="(item, i) in data"
           :key="item.mac_id"
           :dropOpen="dropOpen"
-          @dropDown="handleDrop(item.mac_id)"
+          @dropDown="handleDrop"
         />
       </tbody>
       <tbody v-else>

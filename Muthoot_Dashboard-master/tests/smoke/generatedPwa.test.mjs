@@ -14,7 +14,14 @@ test("generated PWA keeps its manifest and runtime cache rules", async () => {
 
   assert.equal(manifest.name, "nuxt-app");
   assert.equal(manifest.start_url, "/?standalone=true");
-  assert.equal(manifest.icons.length, 7);
+  assert.deepEqual(manifest.icons, [
+    {
+      src: "/icon.png",
+      type: "image/png",
+      sizes: "67x67",
+      purpose: "any",
+    },
+  ]);
   assert.match(html, /rel="manifest"/);
   assert.match(worker, /skipWaiting/);
   assert.match(worker, /cacheName:`pages`/);
