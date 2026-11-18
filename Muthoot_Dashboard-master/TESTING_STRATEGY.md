@@ -14,10 +14,13 @@ Run from this directory:
 
 ```powershell
 npm.cmd test
+npm.cmd run generate
+npm.cmd run test:pwa
 ```
 
 - `tests/unit/reportMessage.test.mjs` checks missing messages, existing formatting, supported color classes, HTML-looking text, and extra colons.
 - `tests/smoke/frontendServer.test.mjs` starts Nuxt on a local test port and checks that it serves the frontend shell.
+- `tests/smoke/generatedPwa.test.mjs` checks the generated manifest, service-worker cache rules, and test endpoint values after generation.
 - The GitHub Actions workflow runs these checks and `npm run generate` on frontend changes.
 
 ## Frontend coverage to add next
@@ -48,6 +51,7 @@ After the browser suite is available, run the generated static frontend in CI an
 - Login page opens and frontend assets load.
 - API and socket settings point to test endpoints.
 - A mocked login reaches the dashboard and a mocked API failure shows a recoverable error.
+The generated PWA artifact check does not replace a browser test of service-worker updates and offline behavior. Verify those in a Cloudflare preview before rollout.
 
 ## Later backend integration phase
 
