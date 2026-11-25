@@ -1,8 +1,8 @@
+import { scopeMatch } from "../utils/accessPolicy.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles, database } from "../services/mongodb.service.js";
 import { PermissionField } from "../utils/constants.js";
-import { io } from "../models/backend.js";
 import { Mutex } from "async-mutex";
 
 const router = express.Router();
@@ -20,11 +20,11 @@ router.get( "/", permissionMiddleware(roles, PermissionField.Flags.ViewStatus), 
     const past24Hours = currentTime - 24 * 60 * 60 * 1000;
     try {
       // Get all open groups for the user
-      const openGroups = await database.tasks.find({ status: "open", "tasks.assigneeEmail": userEmail, "tasks.time": { $lt: past24Hours } }).toArray();
+      const openGroups = await database.tasks.find({ ...scopeMatch(req.scope, "branchCode"), status: "open", "tasks.assigneeEmail": userEmail, "tasks.time": { $lt: past24Hours } }).toArray();
 
       // Get the recent 50 groups for the user
       const recentGroupsPipeline = [
-        { $match: { "tasks.time": { $lt: past24Hours } } }, // Filter for tasks within the last 24 hours
+        { $match: { ...scopeMatch(req.scope, "branchCode"), "tasks.time": { $lt: past24Hours } } }, // Filter for tasks within the last 24 hours
         { $sort: { "tasks.time": -1 } },
         { $skip: (page - 1) * size },
         { $limit: size },

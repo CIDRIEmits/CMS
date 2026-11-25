@@ -1,0 +1,69 @@
+# Hub and vertical access
+
+Implemented locally on 25 November 2026. This document describes the feature branch, not a production deployment.
+
+## Access model
+
+Existing roles decide which actions a user can perform. The new `auth.access` field decides which branches/devices those actions apply to. Both checks must pass. A role's display name never grants all-hub access.
+
+```json
+{
+  "allHubs": false,
+  "hubs": [
+    { "hub": "KOCHI", "allVerticals": false, "verticals": ["MFIN", "Nidhi"] },
+    { "hub": "BANGALORE", "allVerticals": false, "verticals": ["MVAFL"] }
+  ]
+}
+```
+
+This grants KOCHI/MFIN, KOCHI/Nidhi and BANGALORE/MVAFL. It does not grant BANGALORE/MFIN. Empty grants give no access. Missing or malformed stored assignments also give no access. `allHubs: true` requires an empty hubs array. An `allVerticals: true` hub requires an empty verticals array and explicitly includes future verticals in that hub.
+
+User/role administration and global category edits require the current Administrator permission and explicit all-hub access. In preparation mode, the existing Administrator permission is enough to bootstrap assignments. Scoped administrators retain their operational permissions but cannot administer accounts/roles/categories. A central administrator cannot remove their own central access or Administrator permission in enforce mode; use a second central administrator.
+
+Hub and vertical labels use the existing exact catalog strings, not new IDs. Branch registration must choose existing labels. Referenced hub/vertical categories cannot be deleted, and case-insensitive duplicates cannot be added through the category APIs. No rename endpoint is introduced. Do not rename/reuse these labels through direct database writes; a coordinated migration would be needed to rename them safely.
+
+## Enforcement
+
+The backend reads the current user and role from MongoDB on every authenticated request/connection. A stale role in a signed token is not authoritative. Deleted accounts are rejected. Database verification failures return 503 rather than bypassing access checks.
+
+Device ownership uses the registered device's Branch_Code and the current branch's Hub and Vertical. It does not trust ownership fields in MQTT messages, browser filters or cached buffer metadata. Unregistered/unmapped devices are central-only. Historical data is restricted according to current device/branch assignment, consistent with the existing report joins; this is not event-time hub ownership.
+
+Status lists/details, master records, task/backlog reads and mutations, notifications, offline charts, diagnostic captures, history/attendance reports, counters and exports are restricted. Filters precede pagination/counts. Individual device routes enforce scope even when requested directly. Metadata edits check old and proposed ownership. Scoped users cannot claim an unregistered device or move a device out of their grants.
+
+Live data, notifications and task events use server-controlled Socket.IO rooms for each permitted hub/vertical pair. Rooms also require ViewStatus permission. All-hub and whole-hub grants are explicit. All socket broadcasts containing device/task data go through the scoped event service. Unknown ownership is sent only to permitted all-hub viewers. Lookup failures withhold events.
+
+Permission and registry writes pause application event delivery for their duration. If a write overlaps an ownership lookup/connection handshake, that event/connection is withheld or rejected to prevent stale routing. Successful or potentially partial permission/registry writes invalidate open dashboard sockets. The frontend clears its login state and reloads the login page, removing previously displayed data. **This first implementation signs all connected dashboard users out after an access/role/registry change.** It avoids per-process user caches and targeted revocation complexity. Hardware MQTT connections are unaffected. Requests already authorised/in flight may finish; access changes affect subsequent requests and socket delivery. Previously downloaded information cannot be revoked.
+
+Socket tokens must have an expiry, and sockets disconnect when it expires. This implementation targets the current single backend process. Multiple backend workers would require coordinated room/session invalidation before scaling out.
+
+## Configuration and staged rollout
+
+`ACCESS_CONTROL_MODE=enforce` is the default, including when the variable is absent. `ACCESS_CONTROL_MODE=prepare` is a temporary rollout setting: it saves assignments but continues giving authenticated users broad device scope. **Prepare mode is not isolation.** Invalid mode values stop startup.
+
+1. Back up the user records and record the currently running backend/frontend commits and PM2 configuration.
+2. Validate catalog spelling and device-to-branch mappings. Resolve missing Hub/Vertical fields and duplicate branch/device identities before cutover. A missing mapping deliberately hides a device from restricted users.
+3. Deploy the new backend with ACCESS_CONTROL_MODE=prepare explicitly set in its production environment. Deploy the matching frontend via a preview first, then the administration screen when ready. Do not change production MongoDB/MQTT addresses.
+4. Use an existing Administrator account to open Admin -> Users and assign access. First give the central administrators explicit All hubs and verticals. Assign all other users their hub/vertical pairs. Saving assignments may sign connected dashboard users out; plan the preparation session accordingly.
+5. Update operational roles: BypassZone is a new independent permission, using the next free bit (32768). All existing permission bits are unchanged. Assign it explicitly where bypass control is intended. Mode changes and network-password reads now enforce their existing ChangeMode and NetworkPassword permissions on the backend.
+6. Check account assignments and preview results with separate central, KOCHI and BANGALORE accounts. Confirm forbidden combinations through direct requests, socket delivery, exports and controls, not just visible dropdowns. Check that users with no assignments see no devices in enforce mode.
+7. Set ACCESS_CONTROL_MODE=enforce and restart the backend process during the planned backend cutover. Device MQTT broker/firmware changes and EC2 reboots are not required. Confirm the production acceptance checks before declaring the feature active.
+
+Adding fields does not break the old backend, but **rolling back to the old backend restores its unrestricted device APIs and broadcasts**. A frontend rollback alone must not disable backend enforcement. Existing user edits that omit access preserve assignments; a new account without access defaults to none.
+
+## Local verification
+
+Use the feature checkout's dependencies, without copying a production .env or starting its live backend for these tests. Node 22.23.4 or newer supported by the project is required for the integration runner's experimental module-mocking API.
+
+```powershell
+cd Muthoot_Dashboard-master
+npm ci
+npm run test:unit
+
+cd ../Muthoot-Backend-main
+npm ci
+npm run test:ci
+```
+
+The backend integration suite uses real loopback Express and Socket.IO servers with synthetic repositories and a stub broker. It never imports the production MongoDB/MQTT connectors. It checks the pairing rule, forged token roles, direct resource IDs, commands, scope before pagination/counts/exports, diagnostics, invalid grants, preparation mode, deleted/missing access, lookup failures, socket routing and assignment revocation. The frontend tests compile the actual AccessPicker component, exercise its emitted values, and render its empty/all states.
+
+These tests do not replace a real MongoDB staging/backup validation or an authenticated browser acceptance run. No production-connected mutation tests should be run as part of automated CI.

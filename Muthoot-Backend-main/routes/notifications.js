@@ -1,3 +1,4 @@
+import { scopeMatch } from "../utils/accessPolicy.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { database, roles } from "../services/mongodb.service.js";
@@ -14,6 +15,7 @@ router.get("/", permissionMiddleware(roles), async (req, res) => {
   const size = Math.min(200, parseInt(query.page.size));
   try {
     const pipeline = [
+      { $match: req.scope.all ? {} : { $or: [scopeMatch(req.scope), { link: { $in: req.scope.deviceIds.map((id) => `/dashboard/status/${id}`) } }] } },
       {
         $sort: { _id: -1 },
       },

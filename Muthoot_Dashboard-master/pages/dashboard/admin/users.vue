@@ -13,6 +13,7 @@
         class="flex h-14 bg-new-blue/10 m-4 rounded-lg items-center pl-4 pr-8 justify-between"
       ></div>
     </div>
+    <p v-else-if="loadError" role="alert" class="p-8 text-red-300">{{ loadError }}</p>
     <div v-else class="flex h-full w-full">
       <div class="w-1/2" v-if="userPermissions.includes('ViewUsers,')">
         <div class="flex w-full justify-between pl-8 pr-4 pt-8 text-white">
@@ -53,6 +54,7 @@
               :roles="roles"
               :allowEdit="userPermissions.includes('EditUser,')"
             />
+            <span class="text-white/70 text-xs">{{ user.access?.allHubs ? 'All hubs and verticals' : (user.access?.hubs ?? []).map((g) => `${g.hub}: ${g.allVerticals ? 'All verticals' : (g.verticals.join(', ') || 'None')}`).join('; ') || 'No device access assigned' }}</span>
           </div>
         </div>
       </div>
@@ -139,6 +141,7 @@ const { $io } = useNuxtApp();
 const router = useRouter();
 
 const loading = ref(true);
+const loadError = ref("");
 const data = ref([]);
 const tempData = ref([]);
 const roles = ref([]);
@@ -224,54 +227,21 @@ const dropDownToggleRoleDelete = (role, roleDeleted) => {
 };
 
 async function loadData() {
-  const { data: users, error } = await useFetch(
-    `${config.public.api}/api/users`,
-    {
-      headers: {
-        authorization: `${localStorage.getItem("token")}`,
-      },
-    }
-  );
-  if (error.value) {
-    if (error.value.statusCode === 401) {
-      setTimeout(() => {
-        // auth.clear();
-        router.push("/");
-      }, 5000);
-    }
-    console.log(error.value);
-    // if(popup.value) popup.value.update(`${error.value.statusCode} ${error.value.statusMessage}`, "red");
-    return;
-  }
-  if (users.value.statusCode === 200) {
-    tempData.value = users.value.data;
-    data.value = users.value.data;
-  }
-  const { data: roles2, error: error2 } = await useFetch(
-    `${config.public.api}/api/roles`,
-    {
-      headers: {
-        authorization: `${localStorage.getItem("token")}`,
-      },
-    }
-  );
-  if (error2.value) {
-    if (error2.value.statusCode === 401) {
-      setTimeout(() => {
-        // auth.clear();
-        router.push("/");
-      }, 5000);
-    }
-    console.log(error2.value);
-    // if(popup.value) popup.value.update(`${error.value.statusCode} ${error.value.statusMessage}`, "red");
-    return;
-  }
-  if (roles2.value.statusCode === 200) {
-    roles.value = roles2.value.data.roles;
-    permissions.value = roles2.value.data.permissions;
-  }
-  loading.value = false;
-  return data;
+  try {
+    const headers = { authorization: localStorage.getItem("token") };
+    const [users, roleData] = await Promise.all([
+      $fetch(`${config.public.api}/api/users`, { headers }),
+      $fetch(`${config.public.api}/api/roles`, { headers }),
+    ]);
+    if (!Array.isArray(users?.data) || !Array.isArray(roleData?.data?.roles)) throw new Error("Invalid user management response");
+    tempData.value = users.data;
+    data.value = users.data;
+    roles.value = roleData.data.roles;
+    permissions.value = roleData.data.permissions;
+  } catch (error) {
+    loadError.value = error.data?.statusMessage || error.message || "Cannot load user management";
+  } finally { loading.value = false; }
 }
+
 loadData();
 </script>

@@ -1,3 +1,4 @@
+import { emitScoped } from "../services/scopedEvents.service.js";
 import moment from "moment";
 import { database } from "../services/mongodb.service.js";
 import { io as socket } from "../models/backend.js";
@@ -28,7 +29,7 @@ export async function offlineCronJob() {
         const diff = now - dateObj;
         if(diff > 60 * 60 * 1000) {
             item.CMS_status = "offline";
-            socket.emit("data", item);
+            void emitScoped("data", item);
             logger.log(
                 "critical",
                 "Alert Status changed: bG:Online to bR:Offline",
@@ -41,6 +42,7 @@ export async function offlineCronJob() {
             if(!branch) branch = {};
             const message = {
                 title: "Device Offline",
+                mac_id: item.mac_id,
                 message: `Name: ${branch.Branch_Name || "--"}
 Code: ${branch.Code || "--"}
 Region: ${branch.Region|| "--"}
@@ -49,7 +51,7 @@ Vertical: ${branch.Vertical|| "--"}`, // Device in ${branch.Branch_Name || "--"}
                 link: `/dashboard/status/${item.mac_id}`,
                 timestamp: new Date(),
             };
-            socket.emit("notification", message);
+            void emitScoped("notification", message);
             if(process.env.DEVELOPMENT === 'true') continue;
             database.notification.insertOne(message);
 

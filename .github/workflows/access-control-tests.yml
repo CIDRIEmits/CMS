@@ -1,0 +1,33 @@
+name: Backend access control checks
+
+on:
+  push:
+    paths:
+      - "Muthoot-Backend-main/**"
+      - "Muthoot_Dashboard-master/package-lock.json"
+      - ".github/workflows/access-control-tests.yml"
+  pull_request:
+    paths:
+      - "Muthoot-Backend-main/**"
+      - "Muthoot_Dashboard-master/package-lock.json"
+      - ".github/workflows/access-control-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  access-control:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+          cache: npm
+          cache-dependency-path: |
+            Muthoot-Backend-main/package-lock.json
+            Muthoot_Dashboard-master/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: Muthoot_Dashboard-master
+      - run: npm ci
+        working-directory: Muthoot-Backend-main
+      - run: npm run test:ci
+        working-directory: Muthoot-Backend-main

@@ -1,3 +1,4 @@
+import { emitScoped } from "../services/scopedEvents.service.js";
 import { notify, taskCreation, diffObjects } from "../utils/utils.js";
 import { database } from "../services/mongodb.service.js";
 import { zone as defaultZone, zone16 as defaultZone16 } from "../utils/constants.js";
@@ -96,7 +97,7 @@ const handleMessage = async(msg) => {
         deviceState.branch.Hub = branch.Hub;
         deviceState.branch.Vertical = branch.Vertical;
     }
-    socket.emit("data", deviceState);
+    void emitScoped("data", deviceState);
     const prevState = await database.buffer.findOne({
       mac_id: deviceState.mac_id,
     });

@@ -1,9 +1,12 @@
+import { invalidateAccessDuringWrite } from "../services/scopedEvents.service.js";
+import { registryWriteAccess } from "../middlewares/resourceAccess.js";
+import { emitScoped } from "../services/scopedEvents.service.js";
+import { requireDeviceAccess } from "../middlewares/authorization.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles, database } from "../services/mongodb.service.js";
 import { PermissionField } from "../utils/constants.js";
 import { isMacDeviceId, normalizeDeviceId } from "../utils/deviceId.js";
-import { io } from "../models/backend.js";
 
 const router = express.Router();
 
@@ -25,7 +28,7 @@ const deviceKeys = [
   "Status_Reason",
 ];
 
-router.get("/:DeviceID", permissionMiddleware(roles), async (req, res) => {
+router.get("/:DeviceID", permissionMiddleware(roles, PermissionField.Flags.EditDevice), requireDeviceAccess, async (req, res) => {
   try {
     const deviceID = normalizeDeviceId(req.params.DeviceID);
     const item = await database.buffer.findOne({
@@ -75,6 +78,8 @@ router.get("/:DeviceID", permissionMiddleware(roles), async (req, res) => {
 router.post(
   "/",
   permissionMiddleware(roles, PermissionField.Flags.EditDevice),
+  registryWriteAccess("device"),
+  invalidateAccessDuringWrite,
   async (req, res) => {
     const data = req.body || {};
     try {
@@ -105,6 +110,7 @@ router.post(
 
       if(device.Current_Status === 'Active') device.Status_Reason = 'None';
       
+      res.locals.accessChanged = true;
       await database.devices.updateOne(
         { Device_ID: device.Device_ID },
         { $set: device },
@@ -146,7 +152,7 @@ router.post(
         .find({ mac_id: device.Device_ID })
         .toArray();
       for (const item of updatedBufferItems) {
-        io.emit("data", item);
+        void emitScoped("data", item);
       }
 
       database.adminLogs.insertOne({
@@ -173,9 +179,12 @@ router.post(
 router.delete(
   "/:DeviceID",
   permissionMiddleware(roles, PermissionField.Flags.EditDevice),
+  requireDeviceAccess,
+  invalidateAccessDuringWrite,
   async (req, res) => {
     try {
       const deviceID = normalizeDeviceId(req.params.DeviceID);
+      res.locals.accessChanged = true;
       const result = await database.devices.deleteMany({
         Device_ID: deviceID,
       });

@@ -1,3 +1,4 @@
+import { requireDeviceAccess } from "../middlewares/authorization.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles } from "../services/mongodb.service.js";
@@ -5,7 +6,7 @@ import { PermissionField } from "../utils/constants.js";
 
 const router = express.Router();
 
-router.get("/:macID", permissionMiddleware(roles, PermissionField.Flags.AccessCode), async (req, res) => {
+router.get("/:macID", permissionMiddleware(roles, PermissionField.Flags.AccessCode), requireDeviceAccess, async (req, res) => {
     try {
       return res.status(200).json({
         statusCode: 200,

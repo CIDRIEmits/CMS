@@ -1,47 +1,13 @@
 import jwt from "jsonwebtoken";
-import { PermissionFlags } from "../utils/constants.js";
+import { database } from "../services/mongodb.service.js";
+import { createAuthorization } from "./authorization.js";
 
-const jwtSalt = process.env.JWT_SALT;
+export const accessPreparation = () => process.env.ACCESS_CONTROL_MODE === "prepare";
+const authorize = createAuthorization({
+  database,
+  verifyToken: (token) => jwt.verify(token, process.env.JWT_SALT),
+  preparation: accessPreparation,
+});
 
-export function permissionMiddleware(roles, permission) {
-  return (req, res, next) => {
-    const token = req.headers.authorization;
-    if (!token) {
-      return res
-        .status(401)
-        .json({ statusCode: 401, statusMessage: "Unauthorized" });
-    }
-    let role;
-    try {
-      const parsedToken = jwt.verify(token, jwtSalt);
-      role = parsedToken.role;
-      req.user = parsedToken;
-    } catch (error) {
-      console.log(error);
-      return res
-        .status(401)
-        .json({ statusCode: 401, statusMessage: "Invalid Token" });
-    }
-    if (permission) {
-      const userRole = roles.find((x) => x.value === role);
-      if (!userRole)
-        return res
-          .status(403)
-          .json({ statusCode: 403, statusMessage: "Forbidden. Unknown Role" });
-      try {
-        if (
-          userRole.permissions & PermissionFlags.Administrator ||
-          userRole.permissions & permission
-        ) {
-          return next();
-        }
-      } catch (err) {
-        console.log(err);
-      }
-      return res
-        .status(403)
-        .json({ statusCode: 403, statusMessage: "Forbidden" });
-    }
-    next();
-  };
-}
+// Keep the route signature while resolving the current user and role from MongoDB.
+export const permissionMiddleware = (_roles, permission) => authorize(permission);

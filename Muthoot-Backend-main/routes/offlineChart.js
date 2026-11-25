@@ -15,7 +15,7 @@ router.get("/", permissionMiddleware(roles), async (req, res) => {
 
   const data = days.map((day) => {
     // Find the corresponding entry in the stats.data array
-    const entry = stats.data.find((x) => {
+    const entry = (stats?.data ?? []).find((x) => {
       const entryDate = new Date(x.day);
       return (
         entryDate.getFullYear() === day.getFullYear() &&
@@ -26,7 +26,7 @@ router.get("/", permissionMiddleware(roles), async (req, res) => {
 
     if (entry) {
       // Count the number of unique mac_id's
-      const uniqueMacIds = [...new Set(entry.devices)];
+      const uniqueMacIds = [...new Set(entry.devices.filter((id) => req.scope.all || req.scope.deviceIds.includes(id)))];
       return {
         day,
         count: uniqueMacIds.length,

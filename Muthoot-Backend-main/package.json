@@ -5,8 +5,10 @@
   "description": "Backend for Muthoot Finance Dashboard",
   "main": "index.js",
   "scripts": {
-    "test": "node --test tests/compatibility.test.js tests/mqttDiagnostics.test.js tests/statusVisibility.test.js",
-    "dev": "node --watch index.js"
+    "test": "node --test tests/compatibility.test.js tests/mqttDiagnostics.test.js tests/statusVisibility.test.js tests/accessPolicy.test.js",
+    "dev": "node --watch index.js",
+    "test:access": "node --experimental-test-module-mocks --test tests/access.integration.test.js",
+    "test:ci": "npm test && npm run test:access"
   },
   "author": "",
   "license": "ISC",

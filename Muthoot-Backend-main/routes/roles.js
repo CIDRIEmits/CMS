@@ -1,3 +1,5 @@
+import { requireAccessAdmin } from "../middlewares/authorization.js";
+import { invalidateAccessDuringWrite } from "../services/scopedEvents.service.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles, database } from "../services/mongodb.service.js";
@@ -42,7 +44,7 @@ router.get("/", permissionMiddleware(roles, PermissionField.Flags.ViewRoles), as
   }
 );
 
-router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), async (req, res) => {
+router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), requireAccessAdmin, invalidateAccessDuringWrite, async (req, res) => {
     try {
       const { name, desc, permissions } = req.body;
       if (!name || !desc || !permissions) {
@@ -70,6 +72,7 @@ router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), as
         name,
         roles.map((i) => i.value)
       );
+      res.locals.accessChanged = true;
       await database.roles.insertOne({
         name: name,
         desc: desc,
@@ -108,7 +111,7 @@ router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), as
   }
 );
 
-router.patch("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), async (req, res) => {
+router.patch("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), requireAccessAdmin, invalidateAccessDuringWrite, async (req, res) => {
     try {
       const { value, name, desc, permissions } = req.body;
       if (!value || (!name && !desc && !permissions)) {
@@ -116,6 +119,10 @@ router.patch("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), a
           statusCode: 400,
           statusMessage: "Bad Request. Missing Information",
         });
+      }
+      if (permissions !== undefined && !Array.isArray(permissions)) return res.status(400).json({ statusCode: 400, statusMessage: "Invalid permissions" });
+      if (value === req.context.user.role && permissions && !permissions.includes("Administrator")) {
+        return res.status(409).json({ statusCode: 409, statusMessage: "Cannot remove your own administrator permission" });
       }
       const roleIndex = roles.findIndex((role) => role.value === value);
       if (roleIndex === -1) {
@@ -145,12 +152,13 @@ router.patch("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), a
         }
         updateFields.permissions = perm;
       }
+      res.locals.accessChanged = true;
       await database.roles.updateOne(
         { value },
         {
           $set: {
             ...updateFields,
-            permissions: updateFields.permissions.toString(),
+            permissions: (updateFields.permissions ?? roles[roleIndex].permissions).toString(),
           },
         }
       );
@@ -185,7 +193,7 @@ router.patch("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), a
   }
 );
 
-router.delete("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), async (req, res) => {
+router.delete("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), requireAccessAdmin, invalidateAccessDuringWrite, async (req, res) => {
     try {
       const { value } = req.body;
       if (!value) {
@@ -210,8 +218,9 @@ router.delete("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), 
             "Bad Request. You need to re-assign users who have this role first.",
         });
       }
+      res.locals.accessChanged = true;
       await database.roles.deleteOne({ value });
-      roles.splice(roleIndex, 1);
+      roles.splice(roles.findIndex((r) => r.value === value), 1);
       database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,

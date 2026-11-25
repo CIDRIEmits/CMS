@@ -3,10 +3,10 @@
     class="absolute top-0 left-0 w-screen min-h-screen flex justify-center items-center bg-new-black/60"
   >
     <div
-      class="w-[450px] p-5 text-white font-quicksand flex flex-col gap-3 bg-new-blue bg-opacity-[0.15] backdrop-blur-lg rounded-lg relative"
+      class="w-[560px] max-w-[95vw] max-h-[90vh] overflow-y-auto p-5 text-white font-quicksand flex flex-col gap-3 bg-new-blue bg-opacity-[0.15] backdrop-blur-lg rounded-lg relative"
     >
       <div class="flex justify-between w-full">
-        <span @click="dropDownToggle" class="text-white text-2xl"
+        <span @click="editMode ? dropDownEditToggle() : dropDownToggle()" class="text-white text-2xl"
           >{{ editMode ? "Edit" : "Add" }} User</span
         >
         <SVGCloseCross
@@ -72,6 +72,9 @@
           class="border bg-transparent border-white/30 rounded-md w-full h-10 p-3"
         />
       </section>
+      <p v-if="accessMode === 'prepare'" class="text-yellow-300 text-sm">Preparation mode: assignments are saved but device access is not restricted yet.</p>
+      <p v-if="accessError" class="text-red-300 text-sm" role="alert">{{ accessError }}</p>
+      <UsersAccessPicker v-if="accessOptions" v-model="details.access" :hubs="accessOptions.hubs" :verticals="accessOptions.verticals" />
       <div
         @click="handleSubmit"
         :class="` w-full h-12 bg-new-blue/80 hover:bg-new-blue text-black font-semibold rounded-md justify-center flex items-center mt-5 cursor-pointer transition-all ease-in-out duration-500`"
@@ -100,11 +103,22 @@ const passEightRegex = new RegExp(".{8,}");
 const details = ref({
   name: user?.name ?? "",
   role: user?.role ?? "user",
+  access: JSON.parse(JSON.stringify(user?.access ?? { allHubs: false, hubs: [] })),
   email: user?.email ?? "",
   password: "",
   retypePassword: "",
 });
 const loading = ref(false);
+const accessOptions = ref(null);
+const accessMode = ref("");
+const accessError = ref("");
+onMounted(async () => {
+  try {
+    const result = await $fetch(`${config.public.api}/api/users/access-options`, { headers: { authorization: localStorage.getItem("token") } });
+    accessOptions.value = result.data;
+    accessMode.value = result.mode;
+  } catch (error) { accessError.value = error.data?.statusMessage || "Cannot load access options. User changes are disabled until access can be verified."; }
+});
 const list = ref(roles);
 const emit = defineEmits(["dropDownToggle", "dropDownEditToggle"]);
 const dropDownToggle = (user) => {
@@ -120,6 +134,7 @@ const dropDownEditToggle = (user) => {
 // }
 
 const handleSubmit = async () => {
+  if (loading.value || !accessOptions.value) return;
   if (
     details.value.name == "" ||
     (details.value.role == "" && !editMode) ||
@@ -174,34 +189,20 @@ const handleSubmit = async () => {
     }
   }
   loading.value = true;
-  const { data, error } = await useFetch(
-    `${config.public.api}/api/${editMode ? "users" : "register"}`,
-    {
+  try {
+    const result = await $fetch(`${config.public.api}/api/${editMode ? "users" : "register"}`, {
       method: editMode ? "PATCH" : "POST",
-      body: JSON.stringify(details.value),
-      headers: {
-        "Content-Type": "application/json",
-        authorization: `${localStorage.getItem("token")}`,
-      },
-    }
-  );
-  if (data && data.value && data.value.statusCode === 200) {
-    add({
-      title: "Success",
-      text: `${editMode ? "Updated" : "Created"} User Successfully`,
-      color: "green",
+      body: details.value,
+      headers: { authorization: localStorage.getItem("token") },
     });
-    loading.value = false;
-    if (editMode) dropDownEditToggle(data.value.data);
-    else dropDownToggle(data.value.data);
-  } else {
-    add({
-      title: `Error ${error.value.statusCode}`,
-      text: error.value.statusMessage,
-      color: "red",
-    });
-    loading.value = false;
-  }
+    if (result?.statusCode !== 200) throw new Error(result?.statusMessage || "User update failed");
+    add({ title: "Success", text: `${editMode ? "Updated" : "Created"} User Successfully`, color: "green" });
+    if (editMode) dropDownEditToggle(result.data);
+    else dropDownToggle(result.data);
+  } catch (error) {
+    add({ title: "User update failed", text: error.data?.statusMessage || error.message, color: "red" });
+  } finally { loading.value = false; }
+
 };
 // defineExpose({ editUserDetails });
 </script>

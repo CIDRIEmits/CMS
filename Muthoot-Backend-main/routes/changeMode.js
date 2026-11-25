@@ -1,3 +1,5 @@
+import { PermissionField } from "../utils/constants.js";
+import { requireDeviceAccess } from "../middlewares/authorization.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles, database } from "../services/mongodb.service.js";
@@ -5,9 +7,9 @@ import { mqttClient } from "../services/mqtt.service.js";
 
 const router = express.Router();
 
-router.use(permissionMiddleware(roles));
+router.use(permissionMiddleware(roles, PermissionField.Flags.ChangeMode));
 
-router.get("/:macID/:mode", async (req, res) => {
+router.get("/:macID/:mode", requireDeviceAccess, async (req, res) => {
     try {
       if (!req.params.macID || !req.params.mode) {
         return res

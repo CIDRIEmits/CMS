@@ -1,3 +1,5 @@
+import { invalidateAccessDuringWrite } from "../services/scopedEvents.service.js";
+import { registryWriteAccess, branchAccess, categoryWriteAccess } from "../middlewares/resourceAccess.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles, database } from "../services/mongodb.service.js";
@@ -29,7 +31,7 @@ const branchKeys = [
   "Support_Type",
 ];
 
-router.get("/:Code", permissionMiddleware(roles), async (req, res) => {
+router.get("/:Code", permissionMiddleware(roles, PermissionField.Flags.EditDevice), branchAccess, async (req, res) => {
   try {
     const branch = await database.branches.findOne({
       Code: req.params.Code,
@@ -62,6 +64,12 @@ router.get(
           .status(404)
           .json({ statusCode: 404, statusMessage: "Config not found!" });
       }
+      if (!req.scope.all) {
+        const branches = await database.branches.find({ Code: { $in: req.scope.branchCodes } }).toArray();
+        for (const [list, field] of Object.entries({ hubs: "Hub", verticals: "Vertical", zones: "Zone", regions: "Region" })) {
+          config[list] = [...new Set(branches.map((b) => b[field]).filter(Boolean))];
+        }
+      }
       return res
         .status(200)
         .json({ statusCode: 200, statusMessage: "success", data: config });
@@ -76,6 +84,8 @@ router.get(
 router.post(
   "/config/updateBranchDropDowns",
   permissionMiddleware(roles),
+  categoryWriteAccess,
+  invalidateAccessDuringWrite,
   async (req, res) => {
     // @params
     // {
@@ -95,7 +105,8 @@ router.post(
       }
       let updatedDoc;
       if (type === "del") {
-        updatedDoc = await database.staticDB.findOneAndUpdate(
+        res.locals.accessChanged = true;
+      updatedDoc = await database.staticDB.findOneAndUpdate(
           { type: "branchDropDown" },
           { $pull: { [dropType]: updateVal } },
           { returnDocument: "after" }
@@ -108,7 +119,8 @@ router.post(
           timestamp: Date.now(),
         });
       } else if (type === "insert") {
-        updatedDoc = await database.staticDB.findOneAndUpdate(
+        res.locals.accessChanged = true;
+      updatedDoc = await database.staticDB.findOneAndUpdate(
           { type: "branchDropDown" },
           { $push: { [dropType]: updateVal } },
           { returnDocument: "after" }
@@ -147,6 +159,12 @@ router.get(
           .status(404)
           .json({ statusCode: 404, statusMessage: "Config not found!" });
       }
+      if (!req.scope.all) {
+        const branches = await database.branches.find({ Code: { $in: req.scope.branchCodes } }).toArray();
+        for (const [list, field] of Object.entries({ hubs: "Hub", verticals: "Vertical", zones: "Zone", regions: "Region" })) {
+          config[list] = [...new Set(branches.map((b) => b[field]).filter(Boolean))];
+        }
+      }
       return res
         .status(200)
         .json({ statusCode: 200, statusMessage: "success", data: config });
@@ -161,6 +179,8 @@ router.get(
 router.post(
   "/config/updateDropDowns",
   permissionMiddleware(roles),
+  categoryWriteAccess,
+  invalidateAccessDuringWrite,
   async (req, res) => {
     // @params
     // {
@@ -180,7 +200,8 @@ router.post(
       }
       let updatedDoc;
       if (type === "del") {
-        updatedDoc = await database.staticDB.findOneAndUpdate(
+        res.locals.accessChanged = true;
+      updatedDoc = await database.staticDB.findOneAndUpdate(
           { type: "branchDropDown" },
           { $pull: { [dropType]: updateVal } },
           { returnDocument: "after" }
@@ -193,7 +214,8 @@ router.post(
           timestamp: Date.now(),
         });
       } else if (type === "insert") {
-        updatedDoc = await database.staticDB.findOneAndUpdate(
+        res.locals.accessChanged = true;
+      updatedDoc = await database.staticDB.findOneAndUpdate(
           { type: "branchDropDown" },
           { $push: { [dropType]: updateVal } },
           { returnDocument: "after" }
@@ -222,6 +244,8 @@ router.post(
 router.post(
   "/",
   permissionMiddleware(roles, PermissionField.Flags.EditDevice),
+  registryWriteAccess("branch"),
+  invalidateAccessDuringWrite,
   async (req, res) => {
     const data = req.body || {};
     try {
@@ -241,6 +265,7 @@ router.post(
         }
         branch[key] = data.branch[key];
       }
+      res.locals.accessChanged = true;
       await database.branches.updateOne(
         { Code: branch.Code },
         { $set: branch },
@@ -282,10 +307,13 @@ router.post(
 
 router.delete(
   "/:Code",
-  permissionMiddleware(roles, PermissionField.Flags.EditDevice), // Using EditDevice as it's the flag used in POST
+  permissionMiddleware(roles, PermissionField.Flags.EditDevice),
+  branchAccess,
+  invalidateAccessDuringWrite,
   async (req, res) => {
     try {
       const code = req.params.Code;
+      res.locals.accessChanged = true;
       const result = await database.branches.deleteMany({
         Code: code,
       });

@@ -1,3 +1,4 @@
+import { NO_ACCESS, effectiveAccess } from "../utils/accessPolicy.js";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { PermissionField } from "../utils/constants.js";
@@ -7,7 +8,7 @@ const jwtSalt = process.env.JWT_SALT;
 const collection = database.auth;
 
 //adding user to db
-export async function create(email, password, name, role) {
+export async function create(email, password, name, role, access = NO_ACCESS) {
     //check if user exist
     const user = await collection.findOne({ email: email });
     //validate
@@ -21,6 +22,7 @@ export async function create(email, password, name, role) {
       email: email,
       name: name,
       role: role,
+      access,
       password: bcrypt.hashSync(password, 10),
       mfa: false,
       hasSetPassword: false,
@@ -95,6 +97,7 @@ export async function authenticate(email, password) {
     statusCode: 200,
     data: {
       userId: user._id,
+      access: effectiveAccess(user.access),
       name: user.name,
       role: user.role,
       permissions: permissions.filter((x) => perm & x[1]).map((x) => x[0]),

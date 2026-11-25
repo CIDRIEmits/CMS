@@ -1,3 +1,4 @@
+import { requireDeviceAccess } from "../middlewares/authorization.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles, database } from "../services/mongodb.service.js";
@@ -8,7 +9,7 @@ const router = express.Router();
 
 router.use(permissionMiddleware(roles, PermissionField.Flags.ResetAlarm));
 
-router.get("/:macID", async (req, res) => {
+router.get("/:macID", requireDeviceAccess, async (req, res) => {
     try {
       if (!req.params.macID) {
         return res

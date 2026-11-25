@@ -1,3 +1,5 @@
+import { requireDeviceAccess } from "../middlewares/authorization.js";
+import { scopeMatch } from "../utils/accessPolicy.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles, database } from "../services/mongodb.service.js";
@@ -11,10 +13,10 @@ router.get("/", permissionMiddleware(roles, PermissionField.Flags.ViewStatus), a
     const showUnregistered = req.query.raw;
     try {
       const [items, devices, branches] = await Promise.all([
-        database.buffer.find().toArray(),
+        database.buffer.find(scopeMatch(req.scope)).toArray(),
         database.devices
           .find(
-            {},
+            scopeMatch(req.scope, "Device_ID"),
             {
               projection: {
                 _id: 0,
@@ -27,7 +29,7 @@ router.get("/", permissionMiddleware(roles, PermissionField.Flags.ViewStatus), a
           .toArray(),
         database.branches
           .find(
-            {},
+            scopeMatch(req.scope, "Code"),
             {
               projection: {
                 _id: 0,
@@ -54,7 +56,7 @@ router.get("/", permissionMiddleware(roles, PermissionField.Flags.ViewStatus), a
   }
 );
 
-router.get("/:macID", permissionMiddleware(roles, PermissionField.Flags.ViewStatusDetailed), async (req, res) => {
+router.get("/:macID", permissionMiddleware(roles, PermissionField.Flags.ViewStatusDetailed), requireDeviceAccess, async (req, res) => {
     try {
       const macID = normalizeDeviceId(req.params.macID);
       const item = await database.buffer.findOne({ mac_id: macID });

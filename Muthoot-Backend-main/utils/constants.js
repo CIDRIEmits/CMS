@@ -37,6 +37,7 @@ export const PermissionFlags = {
     EditDevice: 1n << 12n,
     ViewHistory: 1n << 13n,
     ViewAttendance: 1n << 14n,
+    BypassZone: 1n << 15n,
 };
 
 export class PermissionField {

@@ -16,6 +16,11 @@ import { socketMiddleware } from "./middlewares/socket.io.js";
 import { app, http, io } from "./models/backend.js";
 import { offlineCronJob as cron } from "./utils/cron.js";
 
+if (process.env.ACCESS_CONTROL_MODE && !["prepare", "enforce"].includes(process.env.ACCESS_CONTROL_MODE)) {
+  throw new Error("ACCESS_CONTROL_MODE must be prepare or enforce");
+}
+if (process.env.ACCESS_CONTROL_MODE === "prepare") console.warn("ACCESS CONTROL PREPARATION: hub/vertical restrictions are NOT enforced");
+
 // Declaring Variables, Constants & Functions
 const limiter = rateLimit({
   windowMs: 30 * 1000, // 15 minutes
@@ -41,7 +46,7 @@ app.use(limiter);
 app.set("etag", false);
 app.set("trust proxy", true);
 
-io.on("connection", socketMiddleware);
+io.use(socketMiddleware);
 
 // Importing Dynamic Routes
 const __filename = fileURLToPath(import.meta.url);

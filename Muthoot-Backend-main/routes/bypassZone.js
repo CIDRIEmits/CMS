@@ -1,3 +1,5 @@
+import { PermissionField } from "../utils/constants.js";
+import { requireDeviceAccess } from "../middlewares/authorization.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles, database } from "../services/mongodb.service.js";
@@ -6,9 +8,9 @@ import { normalizeDeviceId } from "../utils/deviceId.js";
 
 const router = express.Router();
 
-router.use(permissionMiddleware(roles));
+router.use(permissionMiddleware(roles, PermissionField.Flags.BypassZone));
 
-router.get("/:macID/:zone/:value", async (req, res) => {
+router.get("/:macID/:zone/:value", requireDeviceAccess, async (req, res) => {
     try {
       if (!req.params.macID || !req.params.zone || !req.params.value) {
         return res

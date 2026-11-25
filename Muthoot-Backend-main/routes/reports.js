@@ -1,8 +1,8 @@
+import { scopeMatch } from "../utils/accessPolicy.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { database, roles } from "../services/mongodb.service.js";
 import { PermissionField } from "../utils/constants.js";
-import jwt from "jsonwebtoken";
 import { AsyncParser } from "@json2csv/node";
 
 const router = express.Router();
@@ -88,6 +88,7 @@ router.get(
         search.push(timeFilter);
       }
       const pipeline = [
+        { $match: scopeMatch(req.scope) },
         {
           $sort: { timestamp: sortOrder },
         },
@@ -168,41 +169,18 @@ router.get(
   }
 );
 
-router.get("/attendance/download", async (req, res) => {
-  // shortcut: keep query-token auth during rollout; remove after the updated frontend is deployed.
-  const token = req.headers.authorization || req.query.token;
-  if (!token) {
-    return res
-      .status(401)
-      .json({ statusCode: 401, statusMessage: "Unauthorized" });
-  }
-  let role;
-  let parsedToken;
+router.get("/attendance/download", (req, _res, next) => {
+  // shortcut: retain legacy attendance query tokens until older frontends are retired.
+  if (!req.headers.authorization && typeof req.query.token === "string") req.headers.authorization = req.query.token;
+  next();
+}, permissionMiddleware(roles, PermissionField.Flags.ViewAttendance), async (req, res) => {
   try {
-    parsedToken = jwt.verify(token, process.env.JWT_SALT);
-    role = parsedToken.role;
-  } catch (error) {
-    console.log(error);
-    return res
-      .status(401)
-      .json({ statusCode: 401, statusMessage: "Invalid Token" });
-  }
-  const userRole = roles.find((x) => x.value === role);
-  if (!userRole)
-    return res
-      .status(403)
-      .json({ statusCode: 403, statusMessage: "Forbidden. Unknown Role" });
-  try {
-    if (
-      userRole.permissions & PermissionField.Flags.Administrator ||
-      userRole.permissions & PermissionField.Flags.ViewAttendance
-    ) {
-      try {
         // Fetch todays data from attendance collection
         let today = new Date();
         today.setUTCHours(0, 0, 0, 0); // set time to 00:00:00.000 UTC
         let todayISO = today.toISOString();
         const pipeline = [
+        { $match: scopeMatch(req.scope) },
           {
             $lookup: {
               from: "devices",
@@ -265,7 +243,6 @@ router.get("/attendance/download", async (req, res) => {
           },
         ];
         let logData = await database.attendance.aggregate(pipeline).toArray();
-        console.log(todayISO, logData);
         const opts = {};
         const transformOpts = {};
         const asyncOpts = {};
@@ -274,17 +251,10 @@ router.get("/attendance/download", async (req, res) => {
         res.header("Content-Type", "text/csv");
         res.attachment(`attendance-${todayISO}.csv`);
         return res.send(csv);
-      } catch (error) {
-        console.log(error);
-        return res
-          .status(500)
-          .json({ statusCode: 500, statusMessage: "Something went wrong." });
-      }
-    }
-  } catch (err) {
-    console.log(err);
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ statusCode: 500, statusMessage: "Unable to export attendance" });
   }
-  return res.status(403).json({ statusCode: 403, statusMessage: "Forbidden" });
 });
 router.get(
   "/attendance/counters",
@@ -295,6 +265,7 @@ router.get(
     let todayISO = today.toISOString();
 
     let pipeline = [
+      { $match: scopeMatch(req.scope) },
       {
         $addFields: {
           convertedDay: {
@@ -397,6 +368,7 @@ router.get(
         search.push(timeFilter);
       }
       const pipeline = [
+        { $match: scopeMatch(req.scope) },
         {
           $sort: {
             day: -1,
@@ -478,7 +450,7 @@ router.get(
   }
 );
 
-router.get("/history/exportData", async (req, res) => {
+router.get("/history/exportData", permissionMiddleware(roles, PermissionField.Flags.ViewHistory), async (req, res) => {
   try {
     const query = req.query;
     if (!query.filter) query.filter = {};
@@ -550,6 +522,7 @@ router.get("/history/exportData", async (req, res) => {
       search.push(timeFilter);
     }
     const pipeline = [
+        { $match: scopeMatch(req.scope) },
       {
         $sort: { timestamp: -1 },
       },
@@ -613,7 +586,7 @@ router.get("/history/exportData", async (req, res) => {
       },
     ];
     let data = await database.logs.aggregate(pipeline).toArray();
-    const headers = Object.keys(data[0]);
+    const headers = Object.keys(data[0] ?? { timestamp: "", mac_id: "", message: "" });
     const rows = data.map((row) => headers.map((header) => row[header]));
     const csvData = [
       headers.join(","),

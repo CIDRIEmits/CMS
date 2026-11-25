@@ -1,6 +1,6 @@
+import { emitScoped } from "../services/scopedEvents.service.js";
 import request from 'request';
 import { Mutex } from 'async-mutex';
-import { io } from '../models/backend.js';
 import { database } from '../services/mongodb.service.js';
 
 export function diffObjects(oldObj, newObj) {
@@ -77,8 +77,9 @@ export class LogHandler {
 
 export async function notify(socket, database, message) {
     message.timestamp = new Date();
+    message.mac_id = message.mac_id || message.link?.split("/dashboard/status/")[1];
     console.log("-------NOTIFICATION SENT", message);
-    socket.emit("notification", message);
+    void emitScoped("notification", message);
     if(process.env.DEVELOPMENT !== 'true') database.notification.insertOne(message);
 }
 
@@ -170,7 +171,7 @@ export async function taskCreation(partialTask) {
             if (!similarTaskExists) {
                 if (process.env.DEVELOPMENT === 'true') {
                     console.log("Task created:", task);
-                    io.emit("taskAdd", group, task);
+                    void emitScoped("taskAdd", group, task);
                     return task;
                 }
                 // If no similar task exists, add the task to the group
@@ -185,7 +186,7 @@ export async function taskCreation(partialTask) {
                 );
             } else {
                 if(process.env.DEVELOPMENT === 'true'){
-                    io.emit("taskAdd", group, task);
+                    void emitScoped("taskAdd", group, task);
                     devTaskCounter += -1;
                 }else{
                     taskCounter = await database.counters.findOneAndUpdate(
@@ -230,13 +231,13 @@ export async function taskCreation(partialTask) {
             };
             if (process.env.DEVELOPMENT === 'true') {
                 console.log("Task created:", task);
-                io.emit("taskAdd", group, task);
+                void emitScoped("taskAdd", group, task);
                 return task;
             }
             await database.tasks.insertOne(group);
         }
 
-        io.emit("taskAdd", group, task);
+        void emitScoped("taskAdd", group, task);
         return task;
     } finally {
         release();

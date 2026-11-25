@@ -1,3 +1,4 @@
+import { scopeMatch } from "../utils/accessPolicy.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { database, roles } from "../services/mongodb.service.js";
@@ -14,7 +15,7 @@ router.get(
       if (!req.query.noDevice)
         devices = await database.devices
           .find(
-            {},
+            scopeMatch(req.scope, "Device_ID"),
             {
               projection: {
                 _id: 0,
@@ -27,7 +28,7 @@ router.get(
           .toArray();
       let branches = await database.branches
         .find(
-          {},
+          scopeMatch(req.scope, "Code"),
           {
             projection: {
               _id: 0,

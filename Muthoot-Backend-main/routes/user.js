@@ -1,3 +1,4 @@
+import { effectiveAccess } from "../utils/accessPolicy.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles, database } from "../services/mongodb.service.js";
@@ -26,6 +27,7 @@ router.get("/", permissionMiddleware(roles), async (req, res) => {
       statusMessage: "success",
       data: {
         name: user.name,
+        access: effectiveAccess(user.access),
         role: roles.find((x) => x.value === user.role).name,
         email: user.email,
         mfaEnabled: user.mfa ? true : false,

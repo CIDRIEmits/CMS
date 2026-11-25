@@ -62,6 +62,7 @@ router.get("/", async (req, res) => {
   try {
     const records = await readCaptureRecords();
     const data = records
+      .filter((record) => req.scope.all || req.scope.deviceIds.includes(record.mac_id))
       .filter((record) => new Date(record.received_at) >= since)
       .filter((record) => !filter.mac_id || record.mac_id === filter.mac_id)
       .filter((record) => !filter.topic || record.topic === filter.topic)
@@ -92,7 +93,7 @@ router.get("/latest", async (req, res) => {
     const records = await readCaptureRecords();
     const latestByDevice = new Map();
     for (const record of records) {
-      if (!record.mac_id) continue;
+      if (!record.mac_id || (!req.scope.all && !req.scope.deviceIds.includes(record.mac_id))) continue;
       const current = latestByDevice.get(record.mac_id);
       if (!current || new Date(record.received_at) > new Date(current.received_at)) {
         latestByDevice.set(record.mac_id, record);

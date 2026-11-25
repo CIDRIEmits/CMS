@@ -1,8 +1,9 @@
+import { emitScoped } from "../services/scopedEvents.service.js";
+import { scopeMatch } from "../utils/accessPolicy.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles, database } from "../services/mongodb.service.js";
 import { PermissionField } from "../utils/constants.js";
-import { io } from "../models/backend.js";
 import { Mutex } from "async-mutex";
 
 const router = express.Router();
@@ -25,7 +26,7 @@ router.get(
       // Get all open groups for the user
       const openGroups = await database.tasks
         .find({
-          status: "open",
+          ...scopeMatch(req.scope, "branchCode"), status: "open",
           "tasks.assigneeEmail": userEmail,
           "tasks.time": { $gte: past24Hours },
         })
@@ -33,7 +34,7 @@ router.get(
 
       // Get the recent 50 groups for the user
       const recentGroupsPipeline = [
-        { $match: { "tasks.time": { $gte: past24Hours } } }, // Filter for tasks within the last 24 hours
+        { $match: { ...scopeMatch(req.scope, "branchCode"), "tasks.time": { $gte: past24Hours } } }, // Filter for tasks within the last 24 hours
         { $sort: { "tasks.time": -1 } },
         { $skip: (page - 1) * size },
         { $limit: size },
@@ -88,7 +89,7 @@ router.post(
           .json({ statusCode: 404, statusMessage: "User not found" });
       }
       // Find the group containing the task
-      const group = await database.tasks.findOne({ "tasks.slNo": taskSlNo });
+      const group = await database.tasks.findOne({ ...scopeMatch(req.scope, "branchCode"), "tasks.slNo": taskSlNo });
       if (!group) {
         return res
           .status(404)
@@ -103,7 +104,7 @@ router.post(
       }
 
       await database.tasks.updateOne(
-        { "tasks.slNo": taskSlNo },
+        { ...scopeMatch(req.scope, "branchCode"), "tasks.slNo": taskSlNo },
         {
           $set: {
             "tasks.$.assignee": user.name,
@@ -120,7 +121,7 @@ router.post(
       task.note = note;
       // set the task to group
       group.tasks = group.tasks.map((t) => (t.slNo === taskSlNo ? task : t));
-      io.emit("taskClaim", group, taskSlNo, user.name, note);
+      void emitScoped("taskClaim", group, taskSlNo, user.name, note);
 
       database.adminLogs.insertOne({
         userId: req.user.userId,
@@ -153,7 +154,7 @@ router.post(
     const userEmail = req.user.user;
     try {
       // Find the group containing the task
-      const group = await database.tasks.findOne({ "tasks.slNo": taskSlNo });
+      const group = await database.tasks.findOne({ ...scopeMatch(req.scope, "branchCode"), "tasks.slNo": taskSlNo });
       if (!group) {
         return res
           .status(404)
@@ -182,13 +183,13 @@ router.post(
       }
 
       await database.tasks.updateOne(
-        { "tasks.slNo": taskSlNo },
+        { ...scopeMatch(req.scope, "branchCode"), "tasks.slNo": taskSlNo },
         { $set: { "tasks.$.status": "closed" } }
       );
       task.status = "closed";
       // set the task to group
       group.tasks = group.tasks.map((t) => (t.slNo === taskSlNo ? task : t));
-      io.emit("taskClose", group, taskSlNo);
+      void emitScoped("taskClose", group, taskSlNo);
 
       database.adminLogs.insertOne({
         userId: req.user.userId,

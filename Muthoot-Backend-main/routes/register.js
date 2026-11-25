@@ -1,12 +1,16 @@
+import { requireAccessAdmin } from "../middlewares/authorization.js";
+import { invalidateAccessDuringWrite } from "../services/scopedEvents.service.js";
+import { validateAccess, NO_ACCESS, effectiveAccess } from "../utils/accessPolicy.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
-import { roles } from "../services/mongodb.service.js";
+import { roles, database } from "../services/mongodb.service.js";
 import { PermissionField } from "../utils/constants.js";
 import { create } from "../models/authentication.js";
 
 const router = express.Router();
+router.use(permissionMiddleware(roles), requireAccessAdmin);
 
-router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), async (req, res) => {
+router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), invalidateAccessDuringWrite, async (req, res) => {
     const { email, password, name, role } = req.body;
     if (!email || !password || !name || !role) {
       return res.status(400).json({
@@ -20,7 +24,13 @@ router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), as
         statusMessage: "Bad Request. Invalid Role",
       });
     }
-    const user = await create(email, password, name, role);
+    let access;
+    try {
+      const config = await database.staticDB.findOne({ type: "branchDropDown" });
+      access = validateAccess(req.body.access ?? NO_ACCESS, { hubs: config?.hubs ?? [], verticals: config?.verticals ?? [] });
+    } catch (error) { return res.status(400).json({ statusCode: 400, statusMessage: error.message }); }
+    res.locals.accessChanged = true;
+      const user = await create(email, password, name, role, access);
     if (user.statusCode === 200) {
 
       database.adminLogs.insertOne({
@@ -38,6 +48,7 @@ router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), as
           email,
           name,
           role,
+          access,
           mfa: false,
           hasSetPassword: false,
         },
