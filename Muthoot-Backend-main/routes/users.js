@@ -1,6 +1,6 @@
 import { requireAccessAdmin } from "../middlewares/authorization.js";
 import { invalidateAccessDuringWrite } from "../services/scopedEvents.service.js";
-import { validateAccess, NO_ACCESS, effectiveAccess } from "../utils/accessPolicy.js";
+import { validateAccess, effectiveUserAccess } from "../utils/accessPolicy.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles, database } from "../services/mongodb.service.js";
@@ -19,10 +19,14 @@ router.get("/access-options", async (req, res) => {
 
 router.get("/", permissionMiddleware(roles, PermissionField.Flags.ViewUsers), async (req, res) => {
     try {
-      const users = await database.auth.find().toArray();
+      const [users, currentRoles] = await Promise.all([
+        database.auth.find().toArray(), database.roles.find().toArray(),
+      ]);
       for (let i = 0; i < users.length; i++) {
         delete users[i].password;
-        users[i].access = effectiveAccess(users[i].access);
+        const permissions = currentRoles.find((r) => r.value === users[i].role)?.permissions ?? 0;
+        users[i].access = effectiveUserAccess(users[i].access, permissions);
+        users[i].isSuperAdmin = Boolean(BigInt(permissions) & PermissionField.Flags.Administrator);
         users[i].mfa = users[i].mfa ? true : false;
       }
       return res
@@ -77,7 +81,7 @@ router.patch("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), i
     return res.status(200).json({
       statusCode: 200,
       statusMessage: "success",
-      data: { email, name: name ?? user.name, role: role ?? user.role, access: access ?? effectiveAccess(user.access), mfa: Boolean(user.mfa) },
+      data: { email, name: name ?? user.name, role: role ?? user.role, access: effectiveUserAccess(access ?? user.access, (await database.roles.findOne({ value: role ?? user.role }))?.permissions ?? 0), mfa: Boolean(user.mfa) },
     });
   }
 );

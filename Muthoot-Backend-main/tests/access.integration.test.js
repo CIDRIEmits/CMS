@@ -27,7 +27,7 @@ const rows = {
   auth: [
     { email: "a@test", name: "A", role: "operator", access: scoped },
     { email: "b@test", name: "B", role: "operator", access: { allHubs: false, hubs: [{ hub: "BANGALORE", allVerticals: true, verticals: [] }] } },
-    { email: "admin@test", name: "Admin", role: "admin", access: { allHubs: true, hubs: [] } },
+    { email: "admin@test", name: "Super Admin", role: "admin" },
     { email: "unassigned@test", name: "None", role: "operator" },
     { email: "history@test", name: "History", role: "history", access: scoped },
   ],
@@ -148,6 +148,7 @@ test("real HTTP status requests expose only paired grants and ignore forged role
   assert.equal((await request(`/api/device/${ids[3]}`)).status, 404);
   assert.equal((await request("/api/status", "unassigned@test")).body.data.length, 0);
   assert.equal((await request("/api/status", "admin@test")).body.data.length, 4);
+  assert.equal((await request("/api/users/access-options", "admin@test")).status, 200);
   assert.equal((await request("/api/status", "history@test")).status, 403);
   assert.equal((await request("/api/status", "deleted@test")).status, 401);
   assert.equal((await request("/api/status", "a@test", { headers: { authorization: "invalid-token" } })).status, 401);

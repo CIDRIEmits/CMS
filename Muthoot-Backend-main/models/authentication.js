@@ -1,4 +1,4 @@
-import { NO_ACCESS, effectiveAccess } from "../utils/accessPolicy.js";
+import { NO_ACCESS, effectiveUserAccess } from "../utils/accessPolicy.js";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { PermissionField } from "../utils/constants.js";
@@ -97,7 +97,7 @@ export async function authenticate(email, password) {
     statusCode: 200,
     data: {
       userId: user._id,
-      access: effectiveAccess(user.access),
+      access: effectiveUserAccess(user.access, role.permissions),
       name: user.name,
       role: user.role,
       permissions: permissions.filter((x) => perm & x[1]).map((x) => x[0]),

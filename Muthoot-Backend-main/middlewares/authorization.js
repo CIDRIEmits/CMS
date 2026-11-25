@@ -1,5 +1,5 @@
 import { normalizeDeviceId } from "../utils/deviceId.js";
-import { resolveScope, hasPermission, canManageAccess } from "../utils/accessPolicy.js";
+import { resolveScope, hasPermission, canManageAccess, effectiveUserAccess } from "../utils/accessPolicy.js";
 
 export function createAuthorization({ database, verifyToken, preparation = () => false }) {
   return (permission) => async (req, res, next) => {
@@ -12,7 +12,7 @@ export function createAuthorization({ database, verifyToken, preparation = () =>
         if (!user) return res.status(401).json({ statusCode: 401, statusMessage: "User no longer exists" });
         const role = await database.roles.findOne({ value: user.role });
         if (!role) return res.status(403).json({ statusCode: 403, statusMessage: "Unknown role" });
-        const scope = await resolveScope(database, user.access, preparation());
+        const scope = await resolveScope(database, effectiveUserAccess(user.access, role.permissions), preparation());
         req.context = { user, permissions: BigInt(role.permissions), scope, preparation: preparation() };
         req.scope = scope;
         req.user = { user: user.email, userId: user._id, role: user.role };

@@ -74,7 +74,8 @@
       </section>
       <p v-if="accessMode === 'prepare'" class="text-yellow-300 text-sm">Preparation mode: assignments are saved but device access is not restricted yet.</p>
       <p v-if="accessError" class="text-red-300 text-sm" role="alert">{{ accessError }}</p>
-      <UsersAccessPicker v-if="accessOptions" v-model="details.access" :hubs="accessOptions.hubs" :verticals="accessOptions.verticals" />
+      <p v-if="selectedIsSuperAdmin" class="text-white/80 text-sm" role="note">Super Admin automatically has access to every hub, vertical, branch and device. Individual assignments do not restrict this role.</p>
+      <UsersAccessPicker v-if="accessOptions && !selectedIsSuperAdmin" v-model="details.access" :hubs="accessOptions.hubs" :verticals="accessOptions.verticals" />
       <div
         @click="handleSubmit"
         :class="` w-full h-12 bg-new-blue/80 hover:bg-new-blue text-black font-semibold rounded-md justify-center flex items-center mt-5 cursor-pointer transition-all ease-in-out duration-500`"
@@ -107,6 +108,10 @@ const details = ref({
   email: user?.email ?? "",
   password: "",
   retypePassword: "",
+});
+const selectedIsSuperAdmin = computed(() => (roles.find((r) => r.value === details.value.role)?.permissions ?? []).includes("Administrator"));
+watch(selectedIsSuperAdmin, (current, previous) => {
+  if (previous && !current) details.value.access = { allHubs: false, hubs: [] };
 });
 const loading = ref(false);
 const accessOptions = ref(null);
@@ -192,7 +197,7 @@ const handleSubmit = async () => {
   try {
     const result = await $fetch(`${config.public.api}/api/${editMode ? "users" : "register"}`, {
       method: editMode ? "PATCH" : "POST",
-      body: details.value,
+      body: { ...details.value, access: selectedIsSuperAdmin.value ? { allHubs: true, hubs: [] } : details.value.access },
       headers: { authorization: localStorage.getItem("token") },
     });
     if (result?.statusCode !== 200) throw new Error(result?.statusMessage || "User update failed");

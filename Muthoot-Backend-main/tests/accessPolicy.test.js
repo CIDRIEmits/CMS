@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allowsBranch, validateAccess, effectiveAccess, scopeMatch, eventRooms, subscriptionRooms } from "../utils/accessPolicy.js";
+import { allowsBranch, validateAccess, effectiveAccess, effectiveUserAccess, scopeMatch, eventRooms, subscriptionRooms } from "../utils/accessPolicy.js";
 
 const access = { allHubs: false, hubs: [
   { hub: "KOCHI", allVerticals: false, verticals: ["MFIN", "Nidhi"] },
   { hub: "BANGALORE", allVerticals: false, verticals: ["MVAFL"] },
 ] };
+
+test("Super Admin retains all access without assignments or despite a restricted stored grant", () => {
+  for (const stored of [undefined, { allHubs: false, hubs: [] }, access]) {
+    assert.deepEqual(effectiveUserAccess(stored, 1n), { allHubs: true, hubs: [] });
+  }
+  assert.deepEqual(effectiveUserAccess(undefined, 2n), { allHubs: false, hubs: [] });
+});
 
 test("hub and vertical grants remain paired rather than becoming a cross product", () => {
   for (const [Hub, Vertical, expected] of [

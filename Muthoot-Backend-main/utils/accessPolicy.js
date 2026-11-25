@@ -30,6 +30,12 @@ export function effectiveAccess(value) {
   try { return validateAccess(value); } catch { return NO_ACCESS; }
 }
 
+export function effectiveUserAccess(value, permissions) {
+  // Preserve the existing Super Admin contract; the stored role name is only a label.
+  if (BigInt(permissions ?? 0) & 1n) return { allHubs: true, hubs: [] };
+  return effectiveAccess(value);
+}
+
 export function allowsBranch(access, branch) {
   if (access.allHubs) return true;
   if (!branch || typeof branch.Hub !== "string" || typeof branch.Vertical !== "string" ||
@@ -71,8 +77,7 @@ export function hasPermission(permissions, flag) {
 }
 
 export function canManageAccess(context) {
-  return Boolean(context && (BigInt(context.permissions) & 1n) &&
-    (context.preparation || context.scope.access.allHubs));
+  return Boolean(context && (BigInt(context.permissions) & 1n));
 }
 
 export function eventRooms(event, branch) {

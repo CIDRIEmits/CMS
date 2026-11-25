@@ -1,6 +1,6 @@
 import { requireAccessAdmin } from "../middlewares/authorization.js";
 import { invalidateAccessDuringWrite } from "../services/scopedEvents.service.js";
-import { validateAccess, NO_ACCESS, effectiveAccess } from "../utils/accessPolicy.js";
+import { validateAccess, NO_ACCESS, effectiveUserAccess } from "../utils/accessPolicy.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles, database } from "../services/mongodb.service.js";
@@ -48,7 +48,7 @@ router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), in
           email,
           name,
           role,
-          access,
+          access: effectiveUserAccess(access, (await database.roles.findOne({ value: role }))?.permissions ?? 0),
           mfa: false,
           hasSetPassword: false,
         },

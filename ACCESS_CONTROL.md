@@ -4,7 +4,7 @@ Implemented locally on 25 November 2026. This document describes the feature bra
 
 ## Access model
 
-Existing roles decide which actions a user can perform. The new `auth.access` field decides which branches/devices those actions apply to. Both checks must pass. A role's display name never grants all-hub access.
+Existing roles decide which actions a user can perform. The new `auth.access` field decides which branches/devices those actions apply to. Both checks must pass. The existing Administrator permission (used by Super Admin) always grants all data access. A role's display name alone does not grant access.
 
 ```json
 {
@@ -16,9 +16,9 @@ Existing roles decide which actions a user can perform. The new `auth.access` fi
 }
 ```
 
-This grants KOCHI/MFIN, KOCHI/Nidhi and BANGALORE/MVAFL. It does not grant BANGALORE/MFIN. Empty grants give no access. Missing or malformed stored assignments also give no access. `allHubs: true` requires an empty hubs array. An `allVerticals: true` hub requires an empty verticals array and explicitly includes future verticals in that hub.
+This grants KOCHI/MFIN, KOCHI/Nidhi and BANGALORE/MVAFL. It does not grant BANGALORE/MFIN. For non-Super-Admin users, empty grants give no access, and missing or malformed stored assignments also give no access. Super Admin remains unrestricted even without stored assignments. `allHubs: true` requires an empty hubs array. An `allVerticals: true` hub requires an empty verticals array and explicitly includes future verticals in that hub.
 
-User/role administration and global category edits require the current Administrator permission and explicit all-hub access. In preparation mode, the existing Administrator permission is enough to bootstrap assignments. Scoped administrators retain their operational permissions but cannot administer accounts/roles/categories. A central administrator cannot remove their own central access or Administrator permission in enforce mode; use a second central administrator.
+User/role administration and global category edits require the existing Administrator permission. That permission always implies all hubs, verticals, branches and devices. Users without it cannot administer accounts/roles/categories, even if their role label contains the word Admin. Ordinary users with explicit all-hub grants retain only their role's operational permissions. A central administrator cannot remove their own central access or Administrator permission in enforce mode; use a second central administrator.
 
 Hub and vertical labels use the existing exact catalog strings, not new IDs. Branch registration must choose existing labels. Referenced hub/vertical categories cannot be deleted, and case-insensitive duplicates cannot be added through the category APIs. No rename endpoint is introduced. Do not rename/reuse these labels through direct database writes; a coordinated migration would be needed to rename them safely.
 
@@ -38,12 +38,12 @@ Socket tokens must have an expiry, and sockets disconnect when it expires. This 
 
 ## Configuration and staged rollout
 
-`ACCESS_CONTROL_MODE=enforce` is the default, including when the variable is absent. `ACCESS_CONTROL_MODE=prepare` is a temporary rollout setting: it saves assignments but continues giving authenticated users broad device scope. **Prepare mode is not isolation.** Invalid mode values stop startup.
+`ACCESS_CONTROL_MODE=enforce` is the default, including when the variable is absent. Super Admin retains automatic full access in either mode. `ACCESS_CONTROL_MODE=prepare` is a temporary rollout setting: it saves assignments but continues giving authenticated users broad device scope. **Prepare mode is not isolation.** Invalid mode values stop startup.
 
 1. Back up the user records and record the currently running backend/frontend commits and PM2 configuration.
 2. Validate catalog spelling and device-to-branch mappings. Resolve missing Hub/Vertical fields and duplicate branch/device identities before cutover. A missing mapping deliberately hides a device from restricted users.
 3. Deploy the new backend with ACCESS_CONTROL_MODE=prepare explicitly set in its production environment. Deploy the matching frontend via a preview first, then the administration screen when ready. Do not change production MongoDB/MQTT addresses.
-4. Use an existing Administrator account to open Admin -> Users and assign access. First give the central administrators explicit All hubs and verticals. Assign all other users their hub/vertical pairs. Saving assignments may sign connected dashboard users out; plan the preparation session accordingly.
+4. Use an existing Administrator account to open Admin -> Users and assign access. Super Admin already has automatic full access; assign all other users their hub/vertical pairs. Saving assignments may sign connected dashboard users out; plan the preparation session accordingly.
 5. Update operational roles: BypassZone is a new independent permission, using the next free bit (32768). All existing permission bits are unchanged. Assign it explicitly where bypass control is intended. Mode changes and network-password reads now enforce their existing ChangeMode and NetworkPassword permissions on the backend.
 6. Check account assignments and preview results with separate central, KOCHI and BANGALORE accounts. Confirm forbidden combinations through direct requests, socket delivery, exports and controls, not just visible dropdowns. Check that users with no assignments see no devices in enforce mode.
 7. Set ACCESS_CONTROL_MODE=enforce and restart the backend process during the planned backend cutover. Device MQTT broker/firmware changes and EC2 reboots are not required. Confirm the production acceptance checks before declaring the feature active.
@@ -67,3 +67,11 @@ npm run test:ci
 The backend integration suite uses real loopback Express and Socket.IO servers with synthetic repositories and a stub broker. It never imports the production MongoDB/MQTT connectors. It checks the pairing rule, forged token roles, direct resource IDs, commands, scope before pagination/counts/exports, diagnostics, invalid grants, preparation mode, deleted/missing access, lookup failures, socket routing and assignment revocation. The frontend tests compile the actual AccessPicker component, exercise its emitted values, and render its empty/all states.
 
 These tests do not replace a real MongoDB staging/backup validation or an authenticated browser acceptance run. No production-connected mutation tests should be run as part of automated CI.
+
+## Confirming which local checkout is running
+
+Stop both existing local frontend/backend terminals with Ctrl+C before launching the feature checkout. Start `D:/Arduino_Sketches/june2026/old_code/Dashboard-access-control/run-local.cmd`. The local launcher prints its checkout and branch and refuses to start when ports 3000 or 5002 are already occupied. It is local-only and ignored by Git.
+
+For an ordinary user, Add/Edit User must display a Device access section below the role/password fields. For Super Admin it displays an automatic-full-access notice. In browser DevTools, the served `/_nuxt/components/Users/ModalUser.vue` should reference Dashboard-access-control. The authenticated GET /api/users/access-options must return statusCode 200 for Super Admin, and mode enforce when validating restrictions. A 404 usually means the older backend is running; 403 means the current account lacks the Administrator permission. Do not share Authorization headers or tokens.
+
+Validate with two separate browser sessions: Super Admin sees all branches/devices; a test user sees only their explicitly selected hub/vertical combinations. Opening another hub's device directly must be denied, and its socket events must not arrive. Role action permissions still apply. Assignments edited using local production connection settings are real writes to that configured database.
