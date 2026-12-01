@@ -1,3 +1,4 @@
+import { asyncHandler, runBackground } from "../utils/errorHandling.js";
 import { invalidateAccessDuringWrite } from "../services/scopedEvents.service.js";
 import { registryWriteAccess } from "../middlewares/resourceAccess.js";
 import { emitScoped } from "../services/scopedEvents.service.js";
@@ -28,7 +29,7 @@ const deviceKeys = [
   "Status_Reason",
 ];
 
-router.get("/:DeviceID", permissionMiddleware(roles, PermissionField.Flags.EditDevice), requireDeviceAccess, async (req, res) => {
+router.get("/:DeviceID", permissionMiddleware(roles, PermissionField.Flags.EditDevice), requireDeviceAccess, asyncHandler(async (req, res) => {
   try {
     const deviceID = normalizeDeviceId(req.params.DeviceID);
     const item = await database.buffer.findOne({
@@ -73,14 +74,14 @@ router.get("/:DeviceID", permissionMiddleware(roles, PermissionField.Flags.EditD
       .status(500)
       .json({ statusCode: 500, statusMessage: "Something went wrong." });
   }
-});
+}));
 
 router.post(
   "/",
   permissionMiddleware(roles, PermissionField.Flags.EditDevice),
   registryWriteAccess("device"),
   invalidateAccessDuringWrite,
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     const data = req.body || {};
     try {
       if (!data.device) {
@@ -155,7 +156,7 @@ router.post(
         void emitScoped("data", item);
       }
 
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "devices",
@@ -163,7 +164,7 @@ router.post(
           device.Device_ID || "Unknown"
         }`,
         timestamp: Date.now(),
-      });
+      }));
 
       return res
         .status(200)
@@ -173,7 +174,7 @@ router.post(
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 router.delete(
@@ -181,7 +182,7 @@ router.delete(
   permissionMiddleware(roles, PermissionField.Flags.EditDevice),
   requireDeviceAccess,
   invalidateAccessDuringWrite,
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     try {
       const deviceID = normalizeDeviceId(req.params.DeviceID);
       res.locals.accessChanged = true;
@@ -200,13 +201,13 @@ router.delete(
         { $set: { device: {}, branch: {} } }
       );
 
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "devices",
         message: `Deleted device with ID ${deviceID || "Unknown"}`,
         timestamp: Date.now(),
-      });
+      }));
       return res
         .status(200)
         .json({ statusCode: 200, statusMessage: "success" });
@@ -216,7 +217,7 @@ router.delete(
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 export default router;

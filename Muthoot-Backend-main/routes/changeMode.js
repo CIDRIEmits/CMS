@@ -1,3 +1,4 @@
+import { asyncHandler, runBackground } from "../utils/errorHandling.js";
 import { PermissionField } from "../utils/constants.js";
 import { requireDeviceAccess } from "../middlewares/authorization.js";
 import express from "express";
@@ -9,7 +10,7 @@ const router = express.Router();
 
 router.use(permissionMiddleware(roles, PermissionField.Flags.ChangeMode));
 
-router.get("/:macID/:mode", requireDeviceAccess, async (req, res) => {
+router.get("/:macID/:mode", requireDeviceAccess, asyncHandler(async (req, res) => {
     try {
       if (!req.params.macID || !req.params.mode) {
         return res
@@ -34,13 +35,13 @@ router.get("/:macID/:mode", requireDeviceAccess, async (req, res) => {
         req.params.macID,
         JSON.stringify({ key: "mode", value: req.params.mode })
       );
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "mode",
         message: `Changed mode of ${device.mac_id} (${device.branch?.Code || "Unknown"}) to ${req.params.mode === "D" ? "Day" : "Night"}`,
         timestamp: Date.now(),
-      });
+      }));
       return res
         .status(200)
         .json({ statusCode: 200, statusMessage: "success" });
@@ -49,7 +50,7 @@ router.get("/:macID/:mode", requireDeviceAccess, async (req, res) => {
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 export default router;

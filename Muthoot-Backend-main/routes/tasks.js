@@ -1,3 +1,4 @@
+import { asyncHandler, runBackground } from "../utils/errorHandling.js";
 import { emitScoped } from "../services/scopedEvents.service.js";
 import { scopeMatch } from "../utils/accessPolicy.js";
 import express from "express";
@@ -12,7 +13,7 @@ const claimMutex = new Mutex();
 router.get(
   "/",
   permissionMiddleware(roles, PermissionField.Flags.ViewStatus),
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     const userEmail = req.user.user;
     const query = req.query;
     if (!query.page) query.page = { size: 50, number: 1 };
@@ -58,13 +59,13 @@ router.get(
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 router.post(
   "/claim/:taskSlNo",
   permissionMiddleware(roles, PermissionField.Flags.ViewStatus),
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     const release = await claimMutex.acquire();
     const userEmail = req.user.user;
     const taskSlNo = parseInt(req.params.taskSlNo);
@@ -123,13 +124,13 @@ router.post(
       group.tasks = group.tasks.map((t) => (t.slNo === taskSlNo ? task : t));
       void emitScoped("taskClaim", group, taskSlNo, user.name, note);
 
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "task",
         message: `Claimed task with slNo ${taskSlNo}`,
         timestamp: Date.now(),
-      });
+      }));
 
       res.status(200).json({
         statusCode: 200,
@@ -143,13 +144,13 @@ router.post(
     } finally {
       release();
     }
-  }
+  })
 );
 
 router.post(
   "/close/:taskSlNo",
   permissionMiddleware(roles, PermissionField.Flags.ViewStatus),
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     const taskSlNo = parseInt(req.params.taskSlNo);
     const userEmail = req.user.user;
     try {
@@ -191,13 +192,13 @@ router.post(
       group.tasks = group.tasks.map((t) => (t.slNo === taskSlNo ? task : t));
       void emitScoped("taskClose", group, taskSlNo);
 
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "task",
         message: `Closed task with slNo ${taskSlNo}`,
         timestamp: Date.now(),
-      });
+      }));
 
       res.status(200).json({
         statusCode: 200,
@@ -209,7 +210,7 @@ router.post(
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 // router.get("/:macID", permissionMiddleware(roles, PermissionField.Flags.ViewStatusDetailed), async (req, res) => {

@@ -1,3 +1,4 @@
+import { asyncHandler, runBackground } from "../utils/errorHandling.js";
 import { requireDeviceAccess } from "../middlewares/authorization.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
@@ -9,7 +10,7 @@ const router = express.Router();
 
 router.use(permissionMiddleware(roles, PermissionField.Flags.ResetAlarm));
 
-router.get("/:macID", requireDeviceAccess, async (req, res) => {
+router.get("/:macID", requireDeviceAccess, asyncHandler(async (req, res) => {
     try {
       if (!req.params.macID) {
         return res
@@ -28,13 +29,13 @@ router.get("/:macID", requireDeviceAccess, async (req, res) => {
         req.params.macID,
         JSON.stringify({ key: "resetAlarm", value: "true" })
       );
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "alarm",
         message: `Reset alarm for ${device.mac_id} (${device.branch?.Code || "Unknown"})`, 
         timestamp: Date.now(),
-      });
+      }));
       return res
         .status(200)
         .json({ statusCode: 200, statusMessage: "success" });
@@ -43,7 +44,7 @@ router.get("/:macID", requireDeviceAccess, async (req, res) => {
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 export default router;

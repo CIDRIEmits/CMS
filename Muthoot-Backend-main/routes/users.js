@@ -1,3 +1,4 @@
+import { asyncHandler, runBackground } from "../utils/errorHandling.js";
 import { requireAccessAdmin } from "../middlewares/authorization.js";
 import { invalidateAccessDuringWrite } from "../services/scopedEvents.service.js";
 import { validateAccess, effectiveUserAccess } from "../utils/accessPolicy.js";
@@ -10,14 +11,14 @@ import jwt from "jsonwebtoken";
 const router = express.Router();
 router.use(permissionMiddleware(roles), requireAccessAdmin);
 
-router.get("/access-options", async (req, res) => {
+router.get("/access-options", asyncHandler(async (req, res) => {
   try {
     const config = await database.staticDB.findOne({ type: "branchDropDown" });
     res.json({ statusCode: 200, mode: req.context.preparation ? "prepare" : "enforce", data: { hubs: config?.hubs ?? [], verticals: config?.verticals ?? [] } });
   } catch { res.status(503).json({ statusCode: 503, statusMessage: "Access options unavailable" }); }
-});
+}));
 
-router.get("/", permissionMiddleware(roles, PermissionField.Flags.ViewUsers), async (req, res) => {
+router.get("/", permissionMiddleware(roles, PermissionField.Flags.ViewUsers), asyncHandler(async (req, res) => {
     try {
       const [users, currentRoles] = await Promise.all([
         database.auth.find().toArray(), database.roles.find().toArray(),
@@ -37,10 +38,10 @@ router.get("/", permissionMiddleware(roles, PermissionField.Flags.ViewUsers), as
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
-router.patch("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), invalidateAccessDuringWrite, async (req, res) => {
+router.patch("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), invalidateAccessDuringWrite, asyncHandler(async (req, res) => {
     const { email, name, role } = req.body;
     let access;
     if (Object.hasOwn(req.body, "access")) {
@@ -83,10 +84,10 @@ router.patch("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), i
       statusMessage: "success",
       data: { email, name: name ?? user.name, role: role ?? user.role, access: effectiveUserAccess(access ?? user.access, (await database.roles.findOne({ value: role ?? user.role }))?.permissions ?? 0), mfa: Boolean(user.mfa) },
     });
-  }
+  })
 );
 
-router.delete("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), invalidateAccessDuringWrite, async (req, res) => {
+router.delete("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), invalidateAccessDuringWrite, asyncHandler(async (req, res) => {
     const token = req.headers.authorization;
     try {
       const { user: ogEmail } = jwt.verify(token, process.env.JWT_SALT);
@@ -112,13 +113,13 @@ router.delete("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), 
       res.locals.accessChanged = true;
       await database.auth.deleteOne({ email });
       
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "auth",
         message: `Deleted user with email ${email}`,
         timestamp: Date.now(),
-      });
+      }));
 
       return res
         .status(200)
@@ -129,7 +130,7 @@ router.delete("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), 
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 export default router;

@@ -22,7 +22,7 @@ export const mqttOnConnect = (client) => {
   });
 };
 
-export const mqttOnMessage = (topic, message) => {
+export const mqttOnMessage = async (topic, message) => {
     const receivedAt = new Date();
     void recordMqttIngress(topic, message, receivedAt).catch((error) => {
         console.error("MQTT ingress recording failed", error);
@@ -30,10 +30,14 @@ export const mqttOnMessage = (topic, message) => {
     try {
         message = message.toString();
         const deviceState = JSON.parse(message);
+        if (!deviceState || typeof deviceState !== "object" || Array.isArray(deviceState) ||
+            typeof deviceState.mac_id !== "string" || !deviceState.mac_id.trim()) {
+            throw new Error("MQTT payload must be an object with a non-empty string mac_id");
+        }
         console.log("-------MQTT Message Received", deviceState.mac_id);
-        handleMessage({ topic, payload: deviceState });
+        await handleMessage({ topic, payload: deviceState });
     } catch (e) {
-        console.error(e);
+        console.error("MQTT message processing failed", e);
     }
 }
   
@@ -80,7 +84,7 @@ const handleMessage = async(msg) => {
     normalizeZoneFields(deviceState);
     deviceState.device = {};
     deviceState.branch = {};
-    let device = await database.devices.findOne({ Device_ID: deviceState.mac_id }).catch(() => {});
+    let device = await database.devices.findOne({ Device_ID: deviceState.mac_id });
     if(!device) device = {};
     else {
         deviceState.device.Branch_Code = device.Branch_Code;
@@ -88,7 +92,7 @@ const handleMessage = async(msg) => {
         if(deviceState.device.Current_Status) deviceState.device.Current_Status = device.Current_Status;
         else deviceState.device.Current_Status = "Active";
     }
-    let branch = await database.branches.findOne({ Code: device.Branch_Code }).catch(() => {});
+    let branch = await database.branches.findOne({ Code: device.Branch_Code });
     if(!branch) branch = {};
     else {
         deviceState.branch.Branch_Name = branch.Branch_Name;
@@ -320,7 +324,7 @@ const handleMessage = async(msg) => {
         }
     }
     // Zone
-    zoneCheck(deviceState, device, branch, prevState);
+    await zoneCheck(deviceState, device, branch, prevState);
 };
 
 const zoneCheck = async (deviceState, device, branch, prevState) => {
@@ -394,7 +398,7 @@ const zoneCheck = async (deviceState, device, branch, prevState) => {
             color: "red",
             link: `/dashboard/status/${deviceState.mac_id}`
           });
-          taskCreation({
+          await taskCreation({
             branchCode: branch.Code,
             branchName: branch.Branch_Name,
             macID: deviceState.mac_id,

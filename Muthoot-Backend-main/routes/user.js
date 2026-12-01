@@ -1,3 +1,4 @@
+import { asyncHandler, runBackground } from "../utils/errorHandling.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles, database } from "../services/mongodb.service.js";
@@ -6,7 +7,7 @@ import { update } from "../models/authentication.js";
 
 const router = express.Router();
 
-router.get("/", permissionMiddleware(roles), async (req, res) => {
+router.get("/", permissionMiddleware(roles), asyncHandler(async (req, res) => {
   const token = req.headers.authorization;
   if (!token) {
     return res
@@ -39,9 +40,9 @@ router.get("/", permissionMiddleware(roles), async (req, res) => {
       .status(401)
       .json({ statusCode: 401, statusMessage: "Invalid Token" });
   }
-});
+}));
 
-router.post("/api/user", permissionMiddleware(roles), async (req, res) => {
+router.post("/api/user", permissionMiddleware(roles), asyncHandler(async (req, res) => {
   const token = req.headers.authorization;
   if (!token) {
     return res
@@ -65,13 +66,13 @@ router.post("/api/user", permissionMiddleware(roles), async (req, res) => {
     }
     user = await update(email, { name });
     if (user.statusCode === 200) {
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "auth",
         message: `Changed name to ${name}`,
         timestamp: Date.now(),
-      });
+      }));
       return res
         .status(200)
         .json({ statusCode: 200, statusMessage: "success" });
@@ -84,6 +85,6 @@ router.post("/api/user", permissionMiddleware(roles), async (req, res) => {
       .status(401)
       .json({ statusCode: 401, statusMessage: "Invalid Token" });
   }
-});
+}));
 
 export default router;

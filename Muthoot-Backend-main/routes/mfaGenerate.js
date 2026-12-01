@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/errorHandling.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { roles } from "../services/mongodb.service.js";
@@ -7,7 +8,7 @@ import jwt from "jsonwebtoken";
 
 const router = express.Router();
 
-router.get("/", permissionMiddleware(roles), async (req, res) => {
+router.get("/", permissionMiddleware(roles), asyncHandler(async (req, res) => {
   // Generate a new MFA secret
   const secret = generateSecret();
 
@@ -19,9 +20,9 @@ router.get("/", permissionMiddleware(roles), async (req, res) => {
     statusMessage: "success",
     data: { secret: secret.base32, qrCodeUrl },
   });
-});
+}));
 
-router.post("/", permissionMiddleware(roles), async (req, res) => {
+router.post("/", permissionMiddleware(roles), asyncHandler(async (req, res) => {
   // Get the secret and token from the request body
   const { secret, token } = req.body;
 
@@ -55,6 +56,6 @@ router.post("/", permissionMiddleware(roles), async (req, res) => {
     // If the token is not valid, return an error
     res.json({ statusCode: 400, statusMessage: "Invalid Token" });
   }
-});
+}));
 
 export default router;

@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/errorHandling.js";
 import { requireDeviceAccess } from "../middlewares/authorization.js";
 import { scopeMatch } from "../utils/accessPolicy.js";
 import express from "express";
@@ -9,7 +10,7 @@ import { buildStatusList } from "../utils/statusVisibility.js";
 
 const router = express.Router();
 
-router.get("/", permissionMiddleware(roles, PermissionField.Flags.ViewStatus), async (req, res) => {
+router.get("/", permissionMiddleware(roles, PermissionField.Flags.ViewStatus), asyncHandler(async (req, res) => {
     const showUnregistered = req.query.raw;
     try {
       const [items, devices, branches] = await Promise.all([
@@ -53,10 +54,10 @@ router.get("/", permissionMiddleware(roles, PermissionField.Flags.ViewStatus), a
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
-router.get("/:macID", permissionMiddleware(roles, PermissionField.Flags.ViewStatusDetailed), requireDeviceAccess, async (req, res) => {
+router.get("/:macID", permissionMiddleware(roles, PermissionField.Flags.ViewStatusDetailed), requireDeviceAccess, asyncHandler(async (req, res) => {
     try {
       const macID = normalizeDeviceId(req.params.macID);
       const item = await database.buffer.findOne({ mac_id: macID });
@@ -95,7 +96,7 @@ router.get("/:macID", permissionMiddleware(roles, PermissionField.Flags.ViewStat
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 export default router;

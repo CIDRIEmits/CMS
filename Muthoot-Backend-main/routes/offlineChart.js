@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/errorHandling.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { database, roles } from "../services/mongodb.service.js";
@@ -5,7 +6,7 @@ import moment from "moment";
 
 const router = express.Router();
 
-router.get("/", permissionMiddleware(roles), async (req, res) => {
+router.get("/", permissionMiddleware(roles), asyncHandler(async (req, res) => {
   const stats = await database.stats.findOne({ name: "offlineChart" });
   // Create an array of the last 30 days
   const oldDate = moment().subtract(30, "days");
@@ -43,6 +44,6 @@ router.get("/", permissionMiddleware(roles), async (req, res) => {
     statusMessage: "success",
     data,
   });
-});
+}));
 
 export default router;

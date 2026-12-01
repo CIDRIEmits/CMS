@@ -1,3 +1,4 @@
+import { asyncHandler, runBackground } from "../utils/errorHandling.js";
 import { requireAccessAdmin } from "../middlewares/authorization.js";
 import { invalidateAccessDuringWrite } from "../services/scopedEvents.service.js";
 import express from "express";
@@ -8,7 +9,7 @@ import { createRoleKey } from "../utils/utils.js";
 
 const router = express.Router();
 
-router.get("/", permissionMiddleware(roles, PermissionField.Flags.ViewRoles), async (req, res) => {
+router.get("/", permissionMiddleware(roles, PermissionField.Flags.ViewRoles), asyncHandler(async (req, res) => {
     try {
       const rolesTemp = JSON.parse(
         JSON.stringify(
@@ -41,10 +42,10 @@ router.get("/", permissionMiddleware(roles, PermissionField.Flags.ViewRoles), as
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
-router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), requireAccessAdmin, invalidateAccessDuringWrite, async (req, res) => {
+router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), requireAccessAdmin, invalidateAccessDuringWrite, asyncHandler(async (req, res) => {
     try {
       const { name, desc, permissions } = req.body;
       if (!name || !desc || !permissions) {
@@ -85,13 +86,13 @@ router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), re
         permissions: perm,
         value: key,
       });
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "auth",
         message:  `Created role with name ${name} and permissions ${permissions.join(", ")}`,
         timestamp: Date.now(),
-      });
+      }));
       return res.status(200).json({
         statusCode: 200,
         statusMessage: "success",
@@ -108,10 +109,10 @@ router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), re
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
-router.patch("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), requireAccessAdmin, invalidateAccessDuringWrite, async (req, res) => {
+router.patch("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), requireAccessAdmin, invalidateAccessDuringWrite, asyncHandler(async (req, res) => {
     try {
       const { value, name, desc, permissions } = req.body;
       if (!value || (!name && !desc && !permissions)) {
@@ -163,13 +164,13 @@ router.patch("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), r
         }
       );
       roles[roleIndex] = { ...roles[roleIndex], ...updateFields };
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "auth",
         message: `Updated role with name ${name} (${value})`, 
         timestamp: Date.now(),
-      });
+      }));
       return res.status(200).json({
         statusCode: 200,
         statusMessage: "success",
@@ -190,10 +191,10 @@ router.patch("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), r
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
-router.delete("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), requireAccessAdmin, invalidateAccessDuringWrite, async (req, res) => {
+router.delete("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), requireAccessAdmin, invalidateAccessDuringWrite, asyncHandler(async (req, res) => {
     try {
       const { value } = req.body;
       if (!value) {
@@ -221,13 +222,13 @@ router.delete("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), 
       res.locals.accessChanged = true;
       await database.roles.deleteOne({ value });
       roles.splice(roles.findIndex((r) => r.value === value), 1);
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "auth",
         message: `Deleted role with name ${role.name} (${value})`,
         timestamp: Date.now(),
-      });
+      }));
       return res
         .status(200)
         .json({ statusCode: 200, statusMessage: "success", data: value });
@@ -237,7 +238,7 @@ router.delete("/", permissionMiddleware(roles, PermissionField.Flags.EditRole), 
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 export default router;

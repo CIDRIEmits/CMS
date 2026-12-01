@@ -15,6 +15,7 @@ import os from "os";
 import { socketMiddleware } from "./middlewares/socket.io.js";
 import { app, http, io } from "./models/backend.js";
 import { offlineCronJob as cron } from "./utils/cron.js";
+import { apiErrorHandler, runBackground } from "./utils/errorHandling.js";
 
 if (process.env.ACCESS_CONTROL_MODE && !["prepare", "enforce"].includes(process.env.ACCESS_CONTROL_MODE)) {
   throw new Error("ACCESS_CONTROL_MODE must be prepare or enforce");
@@ -59,22 +60,26 @@ for await (const route of routes) {
   const { default: router } = await import(
     `${isWindows ? "file://" : ""}${routeDir}/${route}`
   );
-  app.use(`/api/${route.split(".")[0]}`, router);
+  app.use(`/api/${route.split(".")[0]}`, router, apiErrorHandler);
 }
 
+app.use(apiErrorHandler);
+
 // Use fs.watch and Watch the Route Directory for Changes and Update Changed Routes
-watch(routeDir, async (eventType, filename) => {
+watch(routeDir, (eventType, filename) => {
   if (filename) {
-    console.log(`${filename} file Changed`);
-    const { default: router } = await import(
-      `${isWindows ? "file://" : ""}${routeDir}/${filename}`
-    );
-    app.use(`/api/${filename.split(".")[0]}`, router);
+    void runBackground("Route reload failed", async () => {
+      console.log(`${filename} file Changed`);
+      const { default: router } = await import(
+        `${isWindows ? "file://" : ""}${routeDir}/${filename}`
+      );
+      app.use(`/api/${filename.split(".")[0]}`, router, apiErrorHandler);
+    });
   }
 });
 
 // Connect mqttClient
-const cronJob = setInterval(() => cron(), 1000 * 60 * 5);
+const cronJob = setInterval(() => { void runBackground("Offline check failed", cron); }, 1000 * 60 * 5);
 const server = http.listen(process.env.SOCKET_PORT, () => {
   console.log(`Socket.io server is running on port ${process.env.SOCKET_PORT}`);
 });

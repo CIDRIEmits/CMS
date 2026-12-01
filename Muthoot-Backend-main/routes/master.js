@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/errorHandling.js";
 import { scopeMatch } from "../utils/accessPolicy.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
@@ -9,7 +10,7 @@ const router = express.Router();
 router.get(
   "/",
   permissionMiddleware(roles, PermissionField.Flags.EditDevice),
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     try {
       let devices;
       if (!req.query.noDevice)
@@ -52,7 +53,7 @@ router.get(
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 export default router;

@@ -1,3 +1,4 @@
+import { asyncHandler, runBackground } from "../utils/errorHandling.js";
 import { requireAccessAdmin } from "../middlewares/authorization.js";
 import { invalidateAccessDuringWrite } from "../services/scopedEvents.service.js";
 import { validateAccess, NO_ACCESS, effectiveUserAccess } from "../utils/accessPolicy.js";
@@ -10,7 +11,7 @@ import { create } from "../models/authentication.js";
 const router = express.Router();
 router.use(permissionMiddleware(roles), requireAccessAdmin);
 
-router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), invalidateAccessDuringWrite, async (req, res) => {
+router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), invalidateAccessDuringWrite, asyncHandler(async (req, res) => {
     const { email, password, name, role } = req.body;
     if (!email || !password || !name || !role) {
       return res.status(400).json({
@@ -33,13 +34,13 @@ router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), in
       const user = await create(email, password, name, role, access);
     if (user.statusCode === 200) {
 
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "auth",
         message:  `Created user with email ${email} and role ${role}`,
         timestamp: Date.now(),
-      });
+      }));
 
       return res.status(200).json({
         statusCode: 200,
@@ -56,7 +57,7 @@ router.post("/", permissionMiddleware(roles, PermissionField.Flags.EditUser), in
     } else {
       return res.status(user.statusCode).json({ ...user });
     }
-  }
+  })
 );
 
 export default router;

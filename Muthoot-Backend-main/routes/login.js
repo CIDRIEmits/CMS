@@ -1,10 +1,11 @@
+import { asyncHandler } from "../utils/errorHandling.js";
 import express from "express";
 import { authenticate } from "../models/authentication.js";
 
 const router = express.Router();
 
-router.post("/", async (req, res) => {
-    const { username, password } = req.body;
+router.post("/", asyncHandler(async (req, res) => {
+    const { username, password } = req.body || {};
     const user = await authenticate(username, password);
     if (user.statusCode === 200) {
       if (user.data.hasSetPassword === false) {
@@ -26,6 +27,6 @@ router.post("/", async (req, res) => {
     } else {
       res.status(user.statusCode).json({ ...user });
     }
-});
+}));
 
 export default router;

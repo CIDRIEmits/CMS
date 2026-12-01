@@ -1,3 +1,4 @@
+import { asyncHandler, runBackground } from "../utils/errorHandling.js";
 import { invalidateAccessDuringWrite } from "../services/scopedEvents.service.js";
 import { registryWriteAccess, branchAccess, categoryWriteAccess } from "../middlewares/resourceAccess.js";
 import express from "express";
@@ -31,7 +32,7 @@ const branchKeys = [
   "Support_Type",
 ];
 
-router.get("/:Code", permissionMiddleware(roles, PermissionField.Flags.EditDevice), branchAccess, async (req, res) => {
+router.get("/:Code", permissionMiddleware(roles, PermissionField.Flags.EditDevice), branchAccess, asyncHandler(async (req, res) => {
   try {
     const branch = await database.branches.findOne({
       Code: req.params.Code,
@@ -49,12 +50,12 @@ router.get("/:Code", permissionMiddleware(roles, PermissionField.Flags.EditDevic
       .status(500)
       .json({ statusCode: 500, statusMessage: "Something went wrong." });
   }
-});
+}));
 
 router.get(
   "/config/getBranchDropDowns",
   permissionMiddleware(roles),
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     try {
       const config = await database.staticDB.findOne({
         type: "branchDropDown",
@@ -78,7 +79,7 @@ router.get(
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 router.post(
@@ -86,7 +87,7 @@ router.post(
   permissionMiddleware(roles),
   categoryWriteAccess,
   invalidateAccessDuringWrite,
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     // @params
     // {
     //   dropDownType: "regions",
@@ -111,13 +112,13 @@ router.post(
           { $pull: { [dropType]: updateVal } },
           { returnDocument: "after" }
         );
-        database.adminLogs.insertOne({
+        void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
           userId: req.user.userId,
           userEmail: req.user.user,
           type: "branchDropDown",
           message: `Deleted ${updateVal} from ${dropType}`,
           timestamp: Date.now(),
-        });
+        }));
       } else if (type === "insert") {
         res.locals.accessChanged = true;
       updatedDoc = await database.staticDB.findOneAndUpdate(
@@ -125,13 +126,13 @@ router.post(
           { $push: { [dropType]: updateVal } },
           { returnDocument: "after" }
         );
-        database.adminLogs.insertOne({
+        void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
           userId: req.user.userId,
           userEmail: req.user.user,
           type: "branchDropDown",
           message: `Updated ${dropType} with ${updateVal}`,
           timestamp: Date.now(),
-        });
+        }));
       }
 
       return res
@@ -143,13 +144,13 @@ router.post(
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 router.get(
   "/config/getDropDowns",
   permissionMiddleware(roles),
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     try {
       const config = await database.staticDB.findOne({
         type: "branchDropDown",
@@ -173,7 +174,7 @@ router.get(
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 router.post(
@@ -181,7 +182,7 @@ router.post(
   permissionMiddleware(roles),
   categoryWriteAccess,
   invalidateAccessDuringWrite,
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     // @params
     // {
     //   dropDownType: "regions",
@@ -206,13 +207,13 @@ router.post(
           { $pull: { [dropType]: updateVal } },
           { returnDocument: "after" }
         );
-        database.adminLogs.insertOne({
+        void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
           userId: req.user.userId,
           userEmail: req.user.user,
           type: "branchDropDown",
           message: `Deleted ${updateVal} from ${dropType}`,
           timestamp: Date.now(),
-        });
+        }));
       } else if (type === "insert") {
         res.locals.accessChanged = true;
       updatedDoc = await database.staticDB.findOneAndUpdate(
@@ -220,13 +221,13 @@ router.post(
           { $push: { [dropType]: updateVal } },
           { returnDocument: "after" }
         );
-        database.adminLogs.insertOne({
+        void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
           userId: req.user.userId,
           userEmail: req.user.user,
           type: "branchDropDown",
           message: `Updated ${dropType} with ${updateVal}`,
           timestamp: Date.now(),
-        });
+        }));
       }
 
       return res
@@ -238,7 +239,7 @@ router.post(
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 router.post(
@@ -246,7 +247,7 @@ router.post(
   permissionMiddleware(roles, PermissionField.Flags.EditDevice),
   registryWriteAccess("branch"),
   invalidateAccessDuringWrite,
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     const data = req.body || {};
     try {
       if (!data.branch) {
@@ -285,7 +286,7 @@ router.post(
         }
       );
 
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "branches",
@@ -293,7 +294,7 @@ router.post(
           branch.Code || "Unknown"
         }`,
         timestamp: Date.now(),
-      });
+      }));
       return res
         .status(200)
         .json({ statusCode: 200, statusMessage: "success" });
@@ -302,7 +303,7 @@ router.post(
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 router.delete(
@@ -310,7 +311,7 @@ router.delete(
   permissionMiddleware(roles, PermissionField.Flags.EditDevice),
   branchAccess,
   invalidateAccessDuringWrite,
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     try {
       const code = req.params.Code;
       res.locals.accessChanged = true;
@@ -335,13 +336,13 @@ router.delete(
         { $set: { branch: {} } }
       );
 
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "branches",
         message: `Deleted branch with code ${code}`,
         timestamp: Date.now(),
-      });
+      }));
       return res
         .status(200)
         .json({ statusCode: 200, statusMessage: "success" });
@@ -351,7 +352,7 @@ router.delete(
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 export default router;

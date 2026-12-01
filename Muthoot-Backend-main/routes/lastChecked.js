@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/errorHandling.js";
 import { PermissionField } from "../utils/constants.js";
 import { requireDeviceAccess } from "../middlewares/authorization.js";
 import express from "express";
@@ -6,7 +7,7 @@ import { roles } from "../services/mongodb.service.js";
 
 const router = express.Router();
 
-router.get("/:macID", permissionMiddleware(roles, PermissionField.Flags.ViewStatusDetailed), requireDeviceAccess, async (req, res) => {
+router.get("/:macID", permissionMiddleware(roles, PermissionField.Flags.ViewStatusDetailed), requireDeviceAccess, asyncHandler(async (req, res) => {
   try {
     return res.status(200).json({
       statusCode: 200,
@@ -18,6 +19,6 @@ router.get("/:macID", permissionMiddleware(roles, PermissionField.Flags.ViewStat
       .status(500)
       .json({ statusCode: 500, statusMessage: "Something went wrong." });
   }
-});
+}));
 
 export default router;

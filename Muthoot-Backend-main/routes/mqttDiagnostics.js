@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/errorHandling.js";
 import express from "express";
 import { readFile } from "node:fs/promises";
 import { permissionMiddleware } from "../middlewares/permissions.js";
@@ -37,7 +38,7 @@ async function readCaptureRecords() {
   }
 }
 
-router.get("/", async (req, res) => {
+router.get("/", asyncHandler(async (req, res) => {
   const since = parseSince(req.query.since);
   if (!since) {
     return res.status(400).json({
@@ -86,9 +87,9 @@ router.get("/", async (req, res) => {
       statusMessage: "Unable to query MQTT diagnostics",
     });
   }
-});
+}));
 
-router.get("/latest", async (req, res) => {
+router.get("/latest", asyncHandler(async (req, res) => {
   try {
     const records = await readCaptureRecords();
     const latestByDevice = new Map();
@@ -116,6 +117,6 @@ router.get("/latest", async (req, res) => {
       statusMessage: "Unable to query MQTT latest diagnostics",
     });
   }
-});
+}));
 
 export default router;

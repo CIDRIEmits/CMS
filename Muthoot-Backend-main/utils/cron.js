@@ -35,10 +35,10 @@ export async function offlineCronJob() {
                 "Alert Status changed: bG:Online to bR:Offline",
                 { deviceState: item, key: "CMS_status", type: "alert" }
             );
-            if(process.env.DEVELOPMENT !== 'true') await database.buffer.updateOne({ mac_id: item.mac_id }, { $set: { CMS_status: "offline" }}, { upsert: true }).catch(() => {});
-            let device = await database.devices.findOne({ Device_ID: item.mac_id }).catch(() => {});
+            if(process.env.DEVELOPMENT !== 'true') await database.buffer.updateOne({ mac_id: item.mac_id }, { $set: { CMS_status: "offline" }}, { upsert: true });
+            let device = await database.devices.findOne({ Device_ID: item.mac_id });
             if(!device) device = {};
-            let branch = await database.branches.findOne({ Code: device.Branch_Code }).catch(() => {});
+            let branch = await database.branches.findOne({ Code: device.Branch_Code });
             if(!branch) branch = {};
             const message = {
                 title: "Device Offline",
@@ -53,7 +53,7 @@ Vertical: ${branch.Vertical|| "--"}`, // Device in ${branch.Branch_Name || "--"}
             };
             void emitScoped("notification", message);
             if(process.env.DEVELOPMENT === 'true') continue;
-            database.notification.insertOne(message);
+            await database.notification.insertOne(message);
 
             // Update offlineChart in stats collection
             const day = moment().startOf('day').toDate();

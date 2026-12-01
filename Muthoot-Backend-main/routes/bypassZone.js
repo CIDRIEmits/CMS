@@ -1,3 +1,4 @@
+import { asyncHandler, runBackground } from "../utils/errorHandling.js";
 import { PermissionField } from "../utils/constants.js";
 import { requireDeviceAccess } from "../middlewares/authorization.js";
 import express from "express";
@@ -10,7 +11,7 @@ const router = express.Router();
 
 router.use(permissionMiddleware(roles, PermissionField.Flags.BypassZone));
 
-router.get("/:macID/:zone/:value", requireDeviceAccess, async (req, res) => {
+router.get("/:macID/:zone/:value", requireDeviceAccess, asyncHandler(async (req, res) => {
     try {
       if (!req.params.macID || !req.params.zone || !req.params.value) {
         return res
@@ -44,13 +45,13 @@ router.get("/:macID/:zone/:value", requireDeviceAccess, async (req, res) => {
         macID,
         JSON.stringify({ key: `Z${zone}_bp`, value: req.params.value === "T" })
       );
-      database.adminLogs.insertOne({
+      void runBackground("Admin audit log write failed", () => database.adminLogs.insertOne({
         userId: req.user.userId,
         userEmail: req.user.user,
         type: "bypass",
         message: req.params.value === "T" ? `Bypassed ${device.mac_id} (${device.branch?.Code || 'Unknown'})` : `Removed Bypass from ${device.mac_id} (${device.branch?.Code || 'Unknown'})`,
         timestamp: Date.now(),
-      });
+      }));
       return res
         .status(200)
         .json({ statusCode: 200, statusMessage: "success" });
@@ -59,7 +60,7 @@ router.get("/:macID/:zone/:value", requireDeviceAccess, async (req, res) => {
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 export default router;

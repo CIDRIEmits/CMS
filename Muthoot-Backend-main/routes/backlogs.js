@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/errorHandling.js";
 import { scopeMatch } from "../utils/accessPolicy.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
@@ -8,7 +9,7 @@ import { Mutex } from "async-mutex";
 const router = express.Router();
 const claimMutex = new Mutex();
 
-router.get( "/", permissionMiddleware(roles, PermissionField.Flags.ViewStatus), async (req, res) => {
+router.get( "/", permissionMiddleware(roles, PermissionField.Flags.ViewStatus), asyncHandler(async (req, res) => {
     const userEmail = req.user.user;
     const query = req.query;
     if (!query.page) query.page = { size: 50, number: 1 };
@@ -46,6 +47,6 @@ router.get( "/", permissionMiddleware(roles, PermissionField.Flags.ViewStatus), 
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 export default router;

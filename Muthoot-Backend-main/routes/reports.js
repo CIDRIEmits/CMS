@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/errorHandling.js";
 import { scopeMatch } from "../utils/accessPolicy.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
@@ -10,7 +11,7 @@ const router = express.Router();
 router.get(
   "/history",
   permissionMiddleware(roles, PermissionField.Flags.ViewHistory),
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     const query = req.query;
     if (!query.page) query.page = { size: 25, number: 1 };
     if (!query.page.size) query.page.size = 25;
@@ -166,14 +167,14 @@ router.get(
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
 router.get("/attendance/download", (req, _res, next) => {
   // shortcut: retain legacy attendance query tokens until older frontends are retired.
   if (!req.headers.authorization && typeof req.query.token === "string") req.headers.authorization = req.query.token;
   next();
-}, permissionMiddleware(roles, PermissionField.Flags.ViewAttendance), async (req, res) => {
+}, permissionMiddleware(roles, PermissionField.Flags.ViewAttendance), asyncHandler(async (req, res) => {
   try {
         // Fetch todays data from attendance collection
         let today = new Date();
@@ -255,11 +256,11 @@ router.get("/attendance/download", (req, _res, next) => {
     console.error(error);
     return res.status(500).json({ statusCode: 500, statusMessage: "Unable to export attendance" });
   }
-});
+}));
 router.get(
   "/attendance/counters",
   permissionMiddleware(roles, PermissionField.Flags.ViewAttendance),
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     let today = new Date();
     today.setHours(0, 0, 0, 0); // set time to 00:00:00.000
     let todayISO = today.toISOString();
@@ -312,12 +313,12 @@ router.get(
       console.log(err);
       res.status(500).json({ error: err.toString() });
     }
-  }
+  })
 );
 router.get(
   "/attendance",
   permissionMiddleware(roles, PermissionField.Flags.ViewAttendance),
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
     const query = req.query;
     if (!query.page) query.page = { size: 25, number: 1 };
     if (!query.page.size) query.page.size = 25;
@@ -447,10 +448,10 @@ router.get(
         .status(500)
         .json({ statusCode: 500, statusMessage: "Something went wrong." });
     }
-  }
+  })
 );
 
-router.get("/history/exportData", permissionMiddleware(roles, PermissionField.Flags.ViewHistory), async (req, res) => {
+router.get("/history/exportData", permissionMiddleware(roles, PermissionField.Flags.ViewHistory), asyncHandler(async (req, res) => {
   try {
     const query = req.query;
     if (!query.filter) query.filter = {};
@@ -599,5 +600,5 @@ router.get("/history/exportData", permissionMiddleware(roles, PermissionField.Fl
     console.error("Error generating CSV:", error);
     res.status(500).send({error: "Error generating CSV"});
   }
-});
+}));
 export default router;

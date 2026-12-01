@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/errorHandling.js";
 import express from "express";
 import { authenticate } from "../models/authentication.js";
 import { totp } from "speakeasy";
@@ -5,8 +6,11 @@ import jwt from "jsonwebtoken";
 
 const router = express.Router();
 
-router.post("/", async (req, res) => {
-  const { username, password, token } = req.body;
+router.post("/", asyncHandler(async (req, res) => {
+  const { username, password, token } = req.body || {};
+  if (!["string", "number"].includes(typeof token) || !/^\d{6}$/.test(String(token))) {
+    return res.status(400).json({ statusCode: 400, statusMessage: "A six-digit authentication code is required." });
+  }
   const user = await authenticate(username, password);
   if (user.statusCode === 200) {
     if (!user.data.mfaEnabled) {
@@ -41,8 +45,8 @@ router.post("/", async (req, res) => {
       });
     }
   } else {
-    res.status(404).json({ ...user });
+    res.status(user.statusCode).json({ ...user });
   }
-});
+}));
 
 export default router;

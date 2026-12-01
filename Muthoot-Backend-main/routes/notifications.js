@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/errorHandling.js";
 import { scopeMatch } from "../utils/accessPolicy.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
@@ -5,7 +6,7 @@ import { database, roles } from "../services/mongodb.service.js";
 
 const router = express.Router();
 
-router.get("/", permissionMiddleware(roles), async (req, res) => {
+router.get("/", permissionMiddleware(roles), asyncHandler(async (req, res) => {
   const query = req.query;
   if (!query.page) query.page = { size: 50, number: 1 };
   if (!query.page.size) query.page.size = 50;
@@ -40,7 +41,7 @@ router.get("/", permissionMiddleware(roles), async (req, res) => {
       .status(500)
       .json({ statusCode: 500, statusMessage: "Something went wrong." });
   }
-});
+}));
 
 
 export default router;

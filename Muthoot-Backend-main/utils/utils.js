@@ -2,6 +2,7 @@ import { emitScoped } from "../services/scopedEvents.service.js";
 import request from 'request';
 import { Mutex } from 'async-mutex';
 import { database } from '../services/mongodb.service.js';
+import { runBackground } from './errorHandling.js';
 
 export function diffObjects(oldObj, newObj) {
     let diff = {};
@@ -45,6 +46,7 @@ export class LogHandler {
         this.database = database;
     }
     async log(level, message, details) {
+        return runBackground("Device event log write failed", async () => {
         let start = new Date();
         start = start.getTime() + (start.getTimezoneOffset() * 60000);
         start = new Date(start + (3600000*+5.5));
@@ -58,7 +60,7 @@ export class LogHandler {
             duration: null,
         };
 
-        const previousDocument = await this.database.find({ mac_id: logEntry.mac_id, key: logEntry.key }).sort({"timestamp": -1}).limit(1).toArray().catch(() => {});
+        const previousDocument = await this.database.find({ mac_id: logEntry.mac_id, key: logEntry.key }).sort({"timestamp": -1}).limit(1).toArray();
         if(previousDocument && previousDocument[0]) {
             // Get difference of previous document timestamp and current
             const previousTimestamp = new Date(previousDocument[0].timestamp);
@@ -66,21 +68,20 @@ export class LogHandler {
         }
 
         // Assuming logs is a MongoDB collection
-        if(process.env.DEVELOPMENT !== 'true') await this.database.insertOne(logEntry).catch(err => {
-            if (err) {
-                console.error("Error inserting log:", err);
-            }
-        });
+        if(process.env.DEVELOPMENT !== 'true') await this.database.insertOne(logEntry);
         else console.log(logEntry);
+        });
     }
 }
 
 export async function notify(socket, database, message) {
+    return runBackground("Notification storage/delivery failed", async () => {
     message.timestamp = new Date();
     message.mac_id = message.mac_id || message.link?.split("/dashboard/status/")[1];
     console.log("-------NOTIFICATION SENT", message);
     void emitScoped("notification", message);
-    if(process.env.DEVELOPMENT !== 'true') database.notification.insertOne(message);
+    if(process.env.DEVELOPMENT !== 'true') await database.notification.insertOne(message);
+    });
 }
 
 export function createRoleKey(name, currentList) {

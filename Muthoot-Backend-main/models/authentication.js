@@ -67,6 +67,9 @@ export async function update(email, payload = {}) {
 
 
 export async function authenticate(email, password) {
+  if (typeof email !== "string" || !email.trim() || typeof password !== "string" || !password.length) {
+    return { statusCode: 400, statusText: "Username and password are required and must be strings." };
+  }
   //find the user using email
   const user = await collection.findOne({ email });
   //if user is truthy then sign the token

@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/errorHandling.js";
 import express from "express";
 import { permissionMiddleware } from "../middlewares/permissions.js";
 import { database, roles } from "../services/mongodb.service.js";
@@ -7,7 +8,7 @@ import { update } from "../models/authentication.js";
 
 const router = express.Router();
 
-router.post("/", permissionMiddleware(roles), async (req, res) => {
+router.post("/", permissionMiddleware(roles), asyncHandler(async (req, res) => {
   const token = req.headers.authorization;
   if (!token) {
     return res
@@ -57,6 +58,6 @@ router.post("/", permissionMiddleware(roles), async (req, res) => {
       .status(401)
       .json({ statusCode: 401, statusMessage: "Invalid Token" });
   }
-});
+}));
 
 export default router;
