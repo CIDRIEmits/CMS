@@ -91,6 +91,16 @@ const database = Object.fromEntries(Object.keys(rows).map((name) => [name, {
     if (record) Object.assign(record, update.$set);
     return { modifiedCount: record ? 1 : 0 };
   },
+  updateMany: async (query, update) => {
+    const records = rows[name].filter((r) => matches(r, query));
+    for (const record of records) Object.assign(record, update.$set);
+    return { modifiedCount: records.length };
+  },
+  deleteOne: async (query) => {
+    const index = rows[name].findIndex((r) => matches(r, query));
+    if (index !== -1) rows[name].splice(index, 1);
+    return { deletedCount: index === -1 ? 0 : 1 };
+  },
   insertOne: async (record) => { rows[name].push(structuredClone(record)); return { insertedId: "fixture-id" }; },
   aggregate: (pipeline) => {
     pipelines.push({ name, pipeline });
@@ -118,11 +128,11 @@ mock.module(new URL("../services/mqttDiagnostics.service.js", import.meta.url).h
 const { app, http, io } = await import("../models/backend.js");
 const express = (await import("express")).default;
 app.use(express.json());
-for (const name of ["status", "master", "tasks", "backlogs", "reports", "notifications", "offlineChart", "changeMode", "bypassZone", "device", "branch", "users", "roles", "register", "mqttDiagnostics", "accessCode", "password", "lastChecked", "resetAlarm", "reverseAlarm"]) {
+for (const name of ["session", "status", "master", "tasks", "backlogs", "reports", "notifications", "offlineChart", "changeMode", "bypassZone", "device", "branch", "users", "roles", "register", "mqttDiagnostics", "accessCode", "password", "lastChecked", "resetAlarm", "reverseAlarm"]) {
   app.use(`/api/${name}`, (await import(`../routes/${name}.js`)).default);
 }
 const { socketMiddleware } = await import("../middlewares/socket.io.js");
-const { emitScoped } = await import("../services/scopedEvents.service.js");
+const { emitScoped, invalidateAccessDuringWrite, accessChanging } = await import("../services/scopedEvents.service.js");
 io.use(socketMiddleware);
 http.listen(0, "127.0.0.1");
 await once(http, "listening");
@@ -137,8 +147,10 @@ async function request(path, user = "a@test", options = {}) {
   const text = await response.text();
   return { status: response.status, body: response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : text };
 }
-async function connect(user) {
-  const client = clientIO(base, { auth: { token: token(user) }, transports: ["websocket"], reconnection: false });
+async function connect(user, tokenValue = token(user)) {
+  const client = clientIO(base, { auth: { token: tokenValue }, transports: ["websocket"], reconnection: false });
+  client.accessVersions = [];
+  client.on("accessVersion", (version) => client.accessVersions.push(version));
   clients.push(client);
   await Promise.race([once(client, "connect"), delay(2000).then(() => { throw new Error("Socket connect timed out"); })]);
   return client;
@@ -306,6 +318,12 @@ test("branch reassignment uses the registry, ignoring stale ownership in an MQTT
 
 test("assignment changes disconnect old sockets and old tokens use the new scope on reconnect", async () => {
   const a = await connect("a@test");
+  const originalToken = a.auth.token;
+  const b = await connect("b@test");
+  const admin = await connect("admin@test");
+  let unrelatedChanges = 0;
+  b.on("accessChanged", () => unrelatedChanges++);
+  admin.on("accessChanged", () => unrelatedChanges++);
   const disconnected = once(a, "disconnect");
   let notified = false;
   a.once("accessChanged", () => { notified = true; });
@@ -313,11 +331,230 @@ test("assignment changes disconnect old sockets and old tokens use the new scope
   assert.equal(result.status, 200);
   await Promise.race([disconnected, delay(2000).then(() => { throw new Error("Old socket was not revoked"); })]);
   assert.equal(notified, true);
+  assert.equal(b.connected, true);
+  assert.equal(admin.connected, true);
+  assert.equal(unrelatedChanges, 0);
   assert.equal((await request("/api/status")).body.data.length, 0);
-  const fresh = await connect("a@test");
+  const session = await request("/api/session", "a@test", { headers: { authorization: originalToken } });
+  assert.equal(session.status, 200);
+  const fresh = await connect("a@test", originalToken);
   const seen = [];
   fresh.on("data", (data) => seen.push(data));
   await emitScoped("data", { mac_id: ids[0] });
   await delay(40);
   assert.deepEqual(seen, []);
+});
+
+async function settled() {
+  for (let i = 0; accessChanging() && i < 100; i++) await delay(10);
+  assert.equal(accessChanging(), false, "Access refresh must finish");
+}
+
+test("session refresh returns current permissions without a password or new token, preserving Super Admin", async () => {
+  const response = await fetch(base + "/api/session", { headers: { authorization: token("admin@test") } });
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const admin = await request("/api/session", "admin@test");
+  assert.equal(admin.status, 200);
+  assert.equal(admin.body.data.access.allHubs, true);
+  assert.ok(admin.body.data.permissions.includes("Administrator"));
+  assert.ok(admin.body.data.permissions.includes("ViewStatus"));
+  assert.ok(admin.body.data.permissions.includes("EditUser"));
+  assert.equal("password" in admin.body.data, false);
+  assert.equal("token" in admin.body.data, false);
+  const limited = await request("/api/session", "a@test");
+  assert.equal(limited.status, 200);
+  assert.deepEqual(limited.body.data.access, { allHubs: false, hubs: [] });
+  assert.equal((await request("/api/session", "missing@test")).status, 401);
+});
+
+test("name-only and no-op saves leave every socket connected", async () => {
+  const a = await connect("a@test");
+  const b = await connect("b@test");
+  const admin = await connect("admin@test");
+  let changes = 0;
+  for (const client of [a, b, admin]) client.on("accessChanged", () => changes++);
+  for (const body of [{ email: "a@test", name: "Renamed" }, { email: "a@test", access: { allHubs: false, hubs: [] } }]) {
+    assert.equal((await request("/api/users", "admin@test", { method: "PATCH", body: JSON.stringify(body) })).status, 200);
+    await settled();
+  }
+  await delay(30);
+  assert.equal(changes, 0);
+  assert.ok([a, b, admin].every((client) => client.connected));
+});
+
+test("a role permission change refreshes that role only, and old tokens still authenticate with new permissions", async () => {
+  rows.auth.find((user) => user.email === "a@test").access = scoped;
+  const a = await connect("a@test");
+  const admin = await connect("admin@test");
+  const disconnected = once(a, "disconnect");
+  const permissions = roleRows[0].permissions;
+  try {
+    assert.equal((await request("/api/roles", "admin@test", { method: "PATCH", body: JSON.stringify({ value: "operator", permissions: ["ViewHistory"] }) })).status, 200);
+    await disconnected;
+    assert.equal(admin.connected, true);
+    const session = await request("/api/session", "a@test");
+    assert.equal(session.status, 200);
+    assert.deepEqual(session.body.data.permissions, ["ViewHistory"]);
+    assert.equal((await request("/api/status", "a@test")).status, 403);
+    const fresh = await connect("a@test");
+    const seen = [];
+    fresh.on("data", (data) => seen.push(data));
+    await emitScoped("data", { mac_id: ids[2] });
+    await delay(30);
+    assert.deepEqual(seen, []);
+  } finally { roleRows[0].permissions = permissions; }
+});
+
+test("device ownership changes refresh accounts gaining or losing visibility, not Super Admin", async () => {
+  const aRow = rows.auth.find((user) => user.email === "a@test");
+  aRow.access = scoped;
+  const a = await connect("a@test");
+  const b = await connect("b@test");
+  const admin = await connect("admin@test");
+  const changes = Promise.all([once(a, "accessChanged"), once(b, "accessChanged")]);
+  const device = rows.devices[0];
+  const branch = device.Branch_Code;
+  // Use the same write boundary as the registry routes, with synthetic records only.
+  const writeRequest = {};
+  invalidateAccessDuringWrite(writeRequest, { locals: { accessChanged: true } }, () => {});
+  device.Branch_Code = "4";
+  writeRequest.finishAccessWrite();
+  try {
+    await Promise.race([changes, delay(2000).then(() => { throw new Error("Ownership refresh missing"); })]);
+    assert.equal(admin.connected, true);
+    assert.equal((await request(`/api/status/${ids[0]}`, "a@test")).status, 404);
+    assert.equal((await request(`/api/status/${ids[0]}`, "b@test")).status, 200);
+  } finally { device.Branch_Code = branch; }
+});
+
+test("deleted accounts receive sessionInvalid while other accounts stay connected", async () => {
+  rows.auth.push({ email: "removed@test", name: "Removed", role: "operator", access: scoped });
+  const removed = await connect("removed@test");
+  const admin = await connect("admin@test");
+  const invalid = once(removed, "sessionInvalid");
+  assert.equal((await request("/api/users", "admin@test", { method: "DELETE", body: JSON.stringify({ email: "removed@test" }) })).status, 200);
+  await invalid;
+  assert.equal(admin.connected, true);
+  assert.equal((await request("/api/session", "removed@test")).status, 401);
+});
+
+test("transient session lookup failures return 503 instead of invalidating authentication", async () => {
+  const lookup = database.auth.findOne;
+  database.auth.findOne = async () => { throw new Error("Synthetic outage"); };
+  try { assert.equal((await request("/api/session", "a@test")).status, 503); }
+  finally { database.auth.findOne = lookup; }
+});
+
+test("a reconnect reports changed access even if the browser missed the edit event", async () => {
+  const a = await connect("a@test");
+  await delay(20);
+  const previous = a.accessVersions.at(-1);
+  assert.ok(previous);
+  a.disconnect();
+  assert.equal((await request("/api/users", "admin@test", { method: "PATCH", body: JSON.stringify({ email: "a@test", access: { allHubs: false, hubs: [] } }) })).status, 200);
+  await settled();
+  const connected = once(a, "connect");
+  const version = once(a, "accessVersion");
+  a.connect();
+  await connected;
+  const [current] = await version;
+  assert.notEqual(current, previous);
+  assert.equal(current, (await request("/api/session", "a@test")).body.accessVersion);
+});
+
+test("expiry requires login again without disconnecting another account", async () => {
+  const admin = await connect("admin@test");
+  const shortToken = jwt.sign({ user: "a@test" }, process.env.JWT_SALT, { expiresIn: "1s" });
+  const short = await connect("a@test", shortToken);
+  const invalid = once(short, "sessionInvalid");
+  await Promise.race([invalid, delay(2000).then(() => { throw new Error("Expiry notification missing"); })]);
+  assert.equal(admin.connected, true);
+  assert.equal((await request("/api/session", "a@test", { headers: { authorization: shortToken } })).status, 401);
+});
+
+test("revalidation failure closes only uncertain subscriptions and keeps valid authentication usable", async () => {
+  const a = await connect("a@test");
+  const b = await connect("b@test");
+  let invalid = 0;
+  a.on("sessionInvalid", () => invalid++);
+  const refresh = once(a, "accessChanged");
+  const lookup = database.auth.findOne;
+  database.auth.findOne = async (query) => {
+    if (query.email === "a@test") throw new Error("Synthetic scoped lookup failure");
+    return lookup(query);
+  };
+  try {
+    assert.equal((await request("/api/users", "admin@test", { method: "PATCH", body: JSON.stringify({ email: "b@test", name: "B renamed" }) })).status, 200);
+    await Promise.race([refresh, delay(2000).then(() => { throw new Error("Uncertain subscription stayed active"); })]);
+    assert.equal(invalid, 0);
+    assert.equal(b.connected, true);
+  } finally { database.auth.findOne = lookup; }
+  assert.equal((await request("/api/session", "a@test", { headers: { authorization: a.auth.token } })).status, 200);
+});
+
+test("overlapping writes cannot resume a stale subscription or authorize a mid-write session", async () => {
+  const account = rows.auth.find((user) => user.email === "a@test");
+  account.access = scoped;
+  const a = await connect("a@test");
+  const changed = once(a, "accessChanged");
+  const lookup = database.auth.findOne;
+  let release, observed;
+  const blocked = new Promise((resolve) => { release = resolve; });
+  const reading = new Promise((resolve) => { observed = resolve; });
+  let paused = false;
+  database.auth.findOne = async (query) => {
+    const value = await lookup(query);
+    if (query.email === "a@test" && !paused) { paused = true; observed(); await blocked; }
+    return value;
+  };
+  function write(access) {
+    const writeRequest = {};
+    invalidateAccessDuringWrite(writeRequest, { locals: { accessChanged: true } }, () => {});
+    account.access = access;
+    writeRequest.finishAccessWrite();
+  }
+  try {
+    write({ allHubs: false, hubs: [] });
+    await reading;
+    write({ allHubs: false, hubs: [{ hub: "BANGALORE", allVerticals: false, verticals: ["MFIN"] }] });
+    assert.equal((await request("/api/session", "admin@test")).status, 409);
+    const seen = [];
+    a.on("data", (data) => seen.push(data));
+    await emitScoped("data", { mac_id: ids[0] });
+    assert.deepEqual(seen, []);
+    release();
+    await Promise.race([changed, delay(2000).then(() => { throw new Error("Final access not refreshed"); })]);
+    await settled();
+    assert.deepEqual((await request("/api/status", "a@test")).body.data.map((record) => record.mac_id), [ids[3]]);
+  } finally { release(); database.auth.findOne = lookup; }
+});
+
+test("an aborted browser request cannot resume delivery before its pending access write completes", async () => {
+  rows.auth.find((user) => user.email === "a@test").access = scoped;
+  const a = await connect("a@test");
+  const b = await connect("b@test");
+  const changed = once(a, "accessChanged");
+  const update = database.auth.updateOne;
+  let release, started;
+  const blocked = new Promise((resolve) => { release = resolve; });
+  const writing = new Promise((resolve) => { started = resolve; });
+  database.auth.updateOne = async (...args) => { started(); await blocked; return update(...args); };
+  const abort = new AbortController();
+  try {
+    const response = request("/api/users", "admin@test", { method: "PATCH", signal: abort.signal, body: JSON.stringify({ email: "a@test", access: { allHubs: false, hubs: [] } }) }).catch((error) => error);
+    await writing;
+    abort.abort();
+    assert.equal((await response).name, "AbortError");
+    await delay(20);
+    assert.equal(accessChanging(), true);
+    const seen = [];
+    a.on("data", (data) => seen.push(data));
+    await emitScoped("data", { mac_id: ids[0] });
+    assert.deepEqual(seen, []);
+    release();
+    await Promise.race([changed, delay(2000).then(() => { throw new Error("Aborted write was not revalidated"); })]);
+    await settled();
+    assert.equal(b.connected, true);
+    assert.equal((await request("/api/status", "a@test")).body.data.length, 0);
+  } finally { release(); database.auth.updateOne = update; }
 });

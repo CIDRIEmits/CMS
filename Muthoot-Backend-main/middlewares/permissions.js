@@ -11,3 +11,14 @@ const authorize = createAuthorization({
 
 // Keep the route signature while resolving the current user and role from MongoDB.
 export const permissionMiddleware = (_roles, permission) => authorize(permission);
+
+// Reuse the HTTP authorization boundary when checking an existing socket session.
+export const verifySession = (token) => new Promise((resolve) => {
+  const req = { headers: { authorization: token } };
+  let statusCode = 200;
+  const res = {
+    status(code) { statusCode = code; return this; },
+    json(body) { resolve({ statusCode, message: body.statusMessage }); },
+  };
+  void authorize()(req, res, () => resolve({ statusCode: 200, context: req.context }));
+});

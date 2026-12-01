@@ -127,7 +127,6 @@ const pageNumber = ref(1);
 const loadMoreDrop = ref(false);
 const notifications = ref(null);
 const user = JSON.parse(localStorage.getItem("user"));
-console.log("User", user);
 const filterRequest = ref("?page[size]=5&page[number]=1");
 function logout() {
   localStorage.removeItem("token");

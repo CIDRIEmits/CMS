@@ -7,10 +7,10 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
-    "test:unit": "node --test tests/unit/reportMessage.test.mjs tests/unit/reportRow.test.mjs tests/unit/reportPages.test.mjs tests/unit/adminPages.test.mjs tests/unit/accessPicker.test.mjs",
+    "test:unit": "node --test tests/unit/reportMessage.test.mjs tests/unit/reportRow.test.mjs tests/unit/reportPages.test.mjs tests/unit/adminPages.test.mjs tests/unit/accessPicker.test.mjs tests/unit/sessionRefresh.test.mjs",
     "test:smoke": "node --test tests/smoke/frontendServer.test.mjs",
     "test:pwa": "node --test tests/smoke/generatedPwa.test.mjs",
-    "test": "node --test tests/unit/reportMessage.test.mjs tests/unit/reportRow.test.mjs tests/unit/reportPages.test.mjs tests/unit/adminPages.test.mjs tests/unit/accessPicker.test.mjs tests/smoke/frontendServer.test.mjs",
+    "test": "node --test tests/unit/reportMessage.test.mjs tests/unit/reportRow.test.mjs tests/unit/reportPages.test.mjs tests/unit/adminPages.test.mjs tests/unit/accessPicker.test.mjs tests/unit/sessionRefresh.test.mjs tests/smoke/frontendServer.test.mjs",
     "test:ci": "npm test && npm run generate && npm run test:pwa"
   },
   "devDependencies": {

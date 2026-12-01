@@ -9,3 +9,7 @@ export const io = new IOServer(http, {
     origin: "*",
   },
 });
+
+io.on("connection", (socket) => {
+  socket.emit("accessVersion", socket.data.accessVersion);
+});
