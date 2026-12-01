@@ -3,7 +3,7 @@
     <apexchart
       ref="realtimeChart"
       type="area"
-      height="160px"
+      :height="height"
       :options="chartOptions"
       :series="series"
     />
@@ -11,6 +11,7 @@
 </template>
 <script setup>
 import moment from "moment";
+const { height } = defineProps({ height: { type: [String, Number], default: "160px" } });
 const config = useRuntimeConfig();
 const realtimeChart = ref(null);
 const oldDate = moment().subtract(30, 'days');
@@ -25,6 +26,7 @@ const series = [
 ];
 const chartOptions = {
   chart: {
+    parentHeightOffset: 0,
     toolbar: {
       show: false,
     },

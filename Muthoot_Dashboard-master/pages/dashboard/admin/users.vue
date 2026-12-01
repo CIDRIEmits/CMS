@@ -13,9 +13,12 @@
         class="flex h-14 bg-new-blue/10 m-4 rounded-lg items-center pl-4 pr-8 justify-between"
       ></div>
     </div>
-    <p v-else-if="loadError" role="alert" class="p-8 text-red-300">{{ loadError }}</p>
+    <div v-else-if="loadError" role="alert" class="p-8 text-red-300">
+      {{ loadError }}
+      <button class="ml-4 underline" @click="loadData()">Retry</button>
+    </div>
     <div v-else class="flex h-full w-full">
-      <div class="w-1/2" v-if="userPermissions.includes('ViewUsers,')">
+      <div class="w-1/2" v-if="canViewUsers">
         <div class="flex w-full justify-between pl-8 pr-4 pt-8 text-white">
           <h1 class="text-2xl font-semibold">Users</h1>
           <div class="flex gap-4">
@@ -29,7 +32,7 @@
               />
             </div>
             <div
-              v-if="userPermissions.includes('EditUser,')"
+              v-if="canEditUsers"
               @click="dropDownToggleUser"
               class="bg-white/10 pr-6 pl-4 py-2 rounded hover:bg-white/20 cursor-pointer flex gap-2"
             >
@@ -52,18 +55,18 @@
               :user="user"
               :index="i"
               :roles="roles"
-              :allowEdit="userPermissions.includes('EditUser,')"
+              :allowEdit="canEditUsers"
             />
             <span class="text-white/70 text-xs">{{ user.access?.allHubs ? 'All hubs and verticals' : (user.access?.hubs ?? []).map((g) => `${g.hub}: ${g.allVerticals ? 'All verticals' : (g.verticals.join(', ') || 'None')}`).join('; ') || 'No device access assigned' }}</span>
           </div>
         </div>
       </div>
 
-      <div class="w-1/2" v-if="userPermissions.includes('ViewRoles,')">
+      <div class="w-1/2" v-if="canViewRoles">
         <div class="flex w-full justify-between pr-8 pl-4 pt-8 text-white">
           <h1 class="text-2xl font-semibold">Roles</h1>
           <div
-            v-if="userPermissions.includes('EditRole,')"
+            v-if="canEditRoles"
             @click="dropDownToggleRole"
             class="bg-white/10 pr-6 pl-4 py-2 rounded hover:bg-white/20 cursor-pointer flex gap-2"
           >
@@ -84,7 +87,7 @@
               @dropDownDelete="() => dropDownToggleRoleDelete(null, role)"
               :role="role"
               :index="i"
-              :allowEdit="userPermissions.includes('EditRole,')"
+              :allowEdit="canEditRoles"
             />
           </div>
         </div>
@@ -129,6 +132,7 @@
   </div>
 </template>
 <script setup>
+import { hasPermission } from "~/utils/permissions.mjs";
 const config = useRuntimeConfig();
 definePageMeta({
   layout: "dashboard",
@@ -137,7 +141,6 @@ useHead({
   title: `Users`,
 });
 
-const { $io } = useNuxtApp();
 const router = useRouter();
 
 const loading = ref(true);
@@ -146,7 +149,11 @@ const data = ref([]);
 const tempData = ref([]);
 const roles = ref([]);
 const permissions = ref([]);
-const userPermissions = ref(localStorage.getItem("permissions"));
+const userPermissions = localStorage.getItem("permissions");
+const canViewUsers = hasPermission(userPermissions, "Administrator");
+const canViewRoles = hasPermission(userPermissions, "ViewRoles");
+const canEditUsers = canViewUsers;
+const canEditRoles = canViewUsers;
 
 const userSearch = ref(null);
 const selectedUser = ref(null);
@@ -227,21 +234,29 @@ const dropDownToggleRoleDelete = (role, roleDeleted) => {
 };
 
 async function loadData() {
+  loading.value = true;
+  loadError.value = "";
   try {
-    const headers = { authorization: localStorage.getItem("token") };
+    if (!canViewUsers && !canViewRoles) throw new Error("Central administrator or View Roles access is required.");
+    const headers = { authorization: localStorage.getItem("token") || "" };
     const [users, roleData] = await Promise.all([
-      $fetch(`${config.public.api}/api/users`, { headers }),
-      $fetch(`${config.public.api}/api/roles`, { headers }),
+      canViewUsers ? $fetch(`${config.public.api}/api/users`, { headers }) : null,
+      canViewRoles ? $fetch(`${config.public.api}/api/roles`, { headers }) : null,
     ]);
-    if (!Array.isArray(users?.data) || !Array.isArray(roleData?.data?.roles)) throw new Error("Invalid user management response");
-    tempData.value = users.data;
-    data.value = users.data;
-    roles.value = roleData.data.roles;
-    permissions.value = roleData.data.permissions;
+    if (canViewUsers) {
+      if (users?.statusCode !== 200 || !Array.isArray(users.data)) throw new Error("Invalid users response");
+      tempData.value = users.data;
+      data.value = users.data;
+    }
+    if (canViewRoles) {
+      if (roleData?.statusCode !== 200 || !Array.isArray(roleData.data?.roles)) throw new Error("Invalid roles response");
+      roles.value = roleData.data.roles;
+      permissions.value = roleData.data.permissions ?? [];
+    }
   } catch (error) {
     loadError.value = error.data?.statusMessage || error.message || "Cannot load user management";
+    if ((error.statusCode ?? error.response?.status) === 401) router.push("/");
   } finally { loading.value = false; }
 }
-
 loadData();
 </script>

@@ -8,7 +8,7 @@
       </div>
     </div>
     <div class="flex items-center gap-3">
-      <div class="px-5 py-2.5 bg-white/10 text-white rounded">{{ roles.find(i => i.value === user.role).name }}</div>
+      <div class="px-5 py-2.5 bg-white/10 text-white rounded">{{ roles.find(i => i.value === user.role)?.name || user.role || "Unknown role" }}</div>
       <SVGEditUsers
         v-if="allowEdit"
         @click="emit('toggleDropEdit')"

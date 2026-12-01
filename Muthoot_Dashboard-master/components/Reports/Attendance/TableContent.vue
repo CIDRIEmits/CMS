@@ -1,6 +1,5 @@
 <template>
   <tr
-    :key="key"
     :class="`bg-new-blue/10 rounded-lg border-b-4 border-white/10 hover:bg-new-blue/20`"
   >
     <td class="py-3 capitalize text-center font-light">
@@ -44,8 +43,7 @@
   </tr>
 </template>
 <script setup>
-const { item, key, branch } = defineProps(["item", "key", "branch"]);
-console.log(item);
+const { item, branch } = defineProps(["item", "branch"]);
 import moment from "moment-timezone";
 
 function dateFormat(time1) {

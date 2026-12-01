@@ -1,0 +1,44 @@
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+import { parse, compileScript } from "@vue/compiler-sfc";
+import { ref, computed, watch, nextTick } from "vue";
+import { hasPermission } from "../../utils/permissions.mjs";
+
+export async function loadPage(file, { request, permissions = "Administrator,", query = {} } = {}) {
+  const calls = [];
+  const redirects = [];
+  const timers = [];
+  const route = { query };
+  const fetch = async (url, options) => {
+    calls.push({ url, options });
+    return request(url, options);
+  };
+  const runtime = {
+    ref, computed, watch, nextTick, URLSearchParams, hasPermission,
+    Filters: {}, useNotificationsStore: () => ({ add() {} }),
+    useRuntimeConfig: () => ({ public: { api: "http://fixture" } }),
+    useRouter: () => ({ push: (path) => redirects.push(path) }),
+    useRoute: () => route,
+    useNuxtApp: () => ({}),
+    definePageMeta() {}, useHead() {},
+    localStorage: { getItem: (key) => key === "permissions" ? permissions : "fixture-token" },
+    $fetch: fetch,
+    useFetch: async (url, options) => {
+      try { return { data: ref(await fetch(url, options)), error: ref(null) }; }
+      catch (error) { return { data: ref(null), error: ref(error) }; }
+    },
+    setTimeout: (callback) => timers.push(callback),
+    console: { log() {}, error() {}, warn() {} },
+  };
+  try {
+    const source = await readFile(new URL("../../composables/useReport.js", import.meta.url), "utf8");
+    runtime.useReport = vm.runInNewContext(source.replace(/^import .*;\r?\n/gm, "").replace("export function", "function") + "\nuseReport", runtime);
+  } catch (error) { if (error.code !== "ENOENT") throw error; }
+  const source = await readFile(new URL(`../../${file}`, import.meta.url), "utf8");
+  const { descriptor } = parse(source.replace(/^load(?:Data|Counters)\(\);\r?$/gm, ""));
+  const script = compileScript(descriptor, { id: file }).content
+    .replace(/^import .*;\r?\n/gm, "")
+    .replace("export default", "const component =");
+  const api = vm.runInNewContext(`${script}\ncomponent.setup({}, { expose() {} })`, runtime);
+  return { api, calls, redirects, timers, route };
+}

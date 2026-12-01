@@ -67,6 +67,7 @@
           </h1>
           <div :class="`top-5 left-24 ${dropCustom ? 'absolute' : 'hidden'}`">
             <VDatePicker v-model.range="range" mode="dateTime" />
+            <p v-if="rangeError" role="alert" class="text-red-300">{{ rangeError }}</p>
           </div>
         </div>
         <h1
@@ -96,6 +97,7 @@ const range = ref({
   start: "",
   end: "",
 });
+const rangeError = ref("");
 const selectedTimestamp = ref("All Time");
 function updateTimestampDrop() {
   drop.value = false;
@@ -118,11 +120,16 @@ defineExpose({
   updateTimestampDrop,
 });
 watch(range, (newVal) => {
-  let rangeValue = {
-    start: new Date(newVal.start).toISOString(),
-    end: new Date(newVal.end).toISOString(),
-  };
+  if (!newVal?.start || !newVal?.end) return;
+  const start = new Date(newVal.start);
+  const end = new Date(newVal.end);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start > end) {
+    rangeError.value = "Choose a valid start and end date.";
+    return;
+  }
+  rangeError.value = "";
+  const rangeValue = { start: start.toISOString(), end: end.toISOString() };
   emit("updateTimestamp", rangeValue, "Custom");
-});
+}, { deep: true });
 </script>
 <!-- -->

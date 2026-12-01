@@ -1,9 +1,9 @@
 <template>
-  <div class="flex gap-2 gap-x-20 justify-between">
-    <div class="flex flex-col gap-5">
+  <div :class="['flex gap-2 justify-between', compact ? 'gap-x-4 w-full text-sm' : 'gap-x-20']">
+    <div :class="['flex flex-col', compact ? 'gap-2' : 'gap-5']">
       <div class="flex items-center justify-between">
         <div class="flex gap-2 items-center">
-          <div class="w-4 h-12 bg-[#AA50ED] rounded-sm"></div>
+          <div :class="['w-4 bg-[#AA50ED] rounded-sm', compact ? 'h-4' : 'h-12']"></div>
           <h1 class="w-20 text-white font-montserrat">Panic Button</h1>
         </div>
         <h1 class="text-white font-montserrat text-xl">
@@ -29,10 +29,10 @@
         </h1>
       </div>
     </div>
-    <div class="flex flex-col gap-5">
+    <div :class="['flex flex-col', compact ? 'gap-2' : 'gap-5']">
       <div class="flex items-center justify-between">
           <div class="flex gap-2 items-center">
-            <div class="w-4 h-12 bg-[#FCDD51] rounded-sm"></div>
+            <div :class="['w-4 bg-[#FCDD51] rounded-sm', compact ? 'h-4' : 'h-12']"></div>
             <h1 class="w-20 text-white font-montserrat">Shutter Contact</h1>
           </div>
           <h1 class="text-white font-montserrat text-xl">
@@ -61,5 +61,5 @@
   </div>
 </template>
 <script setup>
-const { pieData } = defineProps(["pieData"]);
+const { pieData, compact } = defineProps(["pieData", "compact"]);
 </script>

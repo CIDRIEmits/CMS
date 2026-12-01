@@ -14,18 +14,23 @@
       ></div>
     </div>
 
+    <div v-else-if="loadError" role="alert" class="p-8 text-red-300">
+      {{ loadError }}
+      <button class="ml-4 underline" @click="loadData()">Retry</button>
+    </div>
     <div v-else class="h-full">
+      <p v-if="actionError" role="alert" class="p-4 text-red-300">{{ actionError }}</p>
       <div class="flex w-full overflow-hidden">
         <!-- REGIONS -->
 
-        <div class="w-1/2" v-if="userPermissions.includes('ViewUsers,')">
+        <div class="w-1/2" v-if="canViewDropdowns">
           <div
             class="flex w-full justify-between pl-8 pr-4 pt-8 text-white h-[20%] items-center"
           >
             <h1 class="text-2xl font-semibold">Region</h1>
             <div class="flex gap-4">
               <div
-                v-if="userPermissions.includes('EditUser,')"
+                v-if="canEditDropdowns && !updating"
                 @click="
                   () => {
                     dropDownAdd = true;
@@ -48,6 +53,7 @@
               class="bg-white/10 py-4 px-4 rounded gap-4 flex items-center"
             >
               <DropdownsDropdownCard
+                :allowEdit="canEditDropdowns && !updating"
                 @toggleDropDelete="updateConfig($event, 'del', 'regions')"
                 :name="region"
                 :index="i"
@@ -58,14 +64,14 @@
 
         <!-- VERTICALS -->
 
-        <div class="w-1/2" v-if="userPermissions.includes('ViewUsers,')">
+        <div class="w-1/2" v-if="canViewDropdowns">
           <div
             class="flex w-full justify-between pl-8 pr-4 pt-8 text-white h-[20%] items-center"
           >
             <h1 class="text-2xl font-semibold">Vertical</h1>
             <div class="flex gap-4">
               <div
-                v-if="userPermissions.includes('EditUser,')"
+                v-if="canEditDropdowns && !updating"
                 @click="
                   () => {
                     dropDownAdd = true;
@@ -88,6 +94,7 @@
               class="bg-white/10 py-4 px-4 rounded gap-4 flex items-center"
             >
               <DropdownsDropdownCard
+                :allowEdit="canEditDropdowns && !updating"
                 @toggleDropDelete="updateConfig($event, 'del', 'verticals')"
                 :name="vertical"
                 :index="i"
@@ -100,14 +107,14 @@
       <div class="flex w-full">
         <!-- HUB -->
 
-        <div class="w-1/2" v-if="userPermissions.includes('ViewUsers,')">
+        <div class="w-1/2" v-if="canViewDropdowns">
           <div
             class="flex w-full justify-between pl-8 pr-4 pt-8 text-white h-[20%] items-center"
           >
             <h1 class="text-2xl font-semibold">Hubs</h1>
             <div class="flex gap-4">
               <div
-                v-if="userPermissions.includes('EditUser,')"
+                v-if="canEditDropdowns && !updating"
                 @click="
                   () => {
                     dropDownAdd = true;
@@ -130,6 +137,7 @@
               class="bg-white/10 py-4 px-4 rounded gap-4 flex items-center"
             >
               <DropdownsDropdownCard
+                :allowEdit="canEditDropdowns && !updating"
                 @toggleDropDelete="updateConfig($event, 'del', 'hubs')"
                 :name="hub"
                 :index="i"
@@ -139,14 +147,14 @@
         </div>
         <!-- ZONES -->
 
-        <div class="w-1/2" v-if="userPermissions.includes('ViewUsers,')">
+        <div class="w-1/2" v-if="canViewDropdowns">
           <div
             class="flex w-full justify-between pl-8 pr-4 pt-8 text-white h-[20%] items-center"
           >
             <h1 class="text-2xl font-semibold">Zones</h1>
             <div class="flex gap-4">
               <div
-                v-if="userPermissions.includes('EditUser,')"
+                v-if="canEditDropdowns && !updating"
                 @click="
                   () => {
                     dropDownAdd = true;
@@ -169,6 +177,7 @@
               class="bg-white/10 py-4 px-4 rounded gap-4 flex items-center"
             >
               <DropdownsDropdownCard
+                :allowEdit="canEditDropdowns && !updating"
                 @toggleDropDelete="updateConfig($event, 'del', 'zones')"
                 :name="zone"
                 :index="i"
@@ -178,14 +187,14 @@
         </div>
       </div>
       <div class="flex w-full mb-2">
-        <div class="w-1/2" v-if="userPermissions.includes('ViewUsers,')">
+        <div class="w-1/2" v-if="canViewDropdowns">
           <div
             class="flex w-full justify-between pl-8 pr-4 pt-8 text-white h-[20%] items-center"
           >
             <h1 class="text-2xl font-semibold">Providers</h1>
             <div class="flex gap-4">
               <div
-                v-if="userPermissions.includes('EditUser,')"
+                v-if="canEditDropdowns && !updating"
                 @click="
                   () => {
                     dropDownAdd = true;
@@ -208,6 +217,7 @@
               class="bg-white/10 py-4 px-4 rounded gap-4 flex items-center"
             >
               <DropdownsDropdownCard
+                :allowEdit="canEditDropdowns && !updating"
                 @toggleDropDelete="updateConfig($event, 'del', 'providers')"
                 :name="provider"
                 :index="i"
@@ -215,14 +225,14 @@
             </div>
           </div>
         </div>
-        <div class="w-1/2" v-if="userPermissions.includes('ViewUsers,')">
+        <div class="w-1/2" v-if="canViewDropdowns">
           <div
             class="flex w-full justify-between pl-8 pr-4 pt-8 text-white h-[20%] items-center"
           >
             <h1 class="text-2xl font-semibold">Status Reasons</h1>
             <div class="flex gap-4">
               <div
-                v-if="userPermissions.includes('EditUser,')"
+                v-if="canEditDropdowns && !updating"
                 @click="
                   () => {
                     dropDownAdd = true;
@@ -245,6 +255,7 @@
               class="bg-white/10 py-4 px-4 rounded gap-4 flex items-center"
             >
               <DropdownsDropdownCard
+                :allowEdit="canEditDropdowns && !updating"
                 @toggleDropDelete="updateConfig($event, 'del', 'statusReasons')"
                 :name="statusReason"
                 :index="i"
@@ -256,7 +267,7 @@
     </div>
 
     <DropdownsAddModel
-      v-if="dropDownAdd"
+      v-if="dropDownAdd && canEditDropdowns"
       @cancelAdd="
         () => {
           dropDownAdd = false;
@@ -264,128 +275,71 @@
         }
       "
       @addItem="updateConfig($event, 'insert', addType)"
+      :error="actionError"
+      :busy="updating"
     />
   </div>
 </template>
 <script setup>
+import { hasPermission } from "~/utils/permissions.mjs";
 const config = useRuntimeConfig();
-
-definePageMeta({
-  layout: "dashboard",
-});
-
-useHead({
-  title: `DropDowns `,
-});
-
+const router = useRouter();
+definePageMeta({ layout: "dashboard" });
+useHead({ title: "Dropdowns" });
+const userPermissions = localStorage.getItem("permissions");
+const canViewDropdowns = hasPermission(userPermissions, "ViewUsers");
+const canEditDropdowns = hasPermission(userPermissions, "Administrator");
+const loading = ref(true);
+const loadError = ref("");
+const actionError = ref("");
+const updating = ref(false);
 const dropDownAdd = ref(false);
 const addType = ref("");
-
-const userPermissions = ref(localStorage.getItem("permissions"));
-
 const regions = ref([]);
-
 const verticals = ref([]);
-
 const hubs = ref([]);
-
 const zones = ref([]);
-
 const statusReasons = ref([]);
-
 const providers = ref([]);
+const lists = { regions, verticals, hubs, zones, statusReasons, providers };
 
-async function updateConfig(updateVal, type, dropType) {
-  dropDownAdd.value = false;
-  const { data, error } = await useFetch(
-    `${config.public.api}/api/branch/config/updateDropDowns`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        authorization: `${localStorage.getItem("token")}`,
-      },
-      body: JSON.stringify({
-        updateVal,
-        type,
-        dropType,
-      }),
-    }
-  );
-
-  if (error.value) {
-    if (error.value.statusCode === 401) {
-      popup.value.update(`Error Updating. ${error.value.statusMessage}`, "red");
-    }
-    console.log(error.value);
-    return;
-  }
-  if (data.value.statusCode === 200) {
-    console.log(data.value.data.value);
-    switch (dropType) {
-      case "regions":
-        regions.value = data.value.data.value.regions;
-        break;
-
-      case "verticals":
-        verticals.value = data.value.data.value.verticals;
-        break;
-
-      case "hubs":
-        hubs.value = data.value.data.value.hubs;
-        break;
-
-      case "zones":
-        zones.value = data.value.data.value.zones;
-        break;
-
-      case "statusReasons":
-        statusReasons.value = data.value.data.value.statusReasons;
-        break;
-
-      case "providers":
-        providers.value = data.value.data.value.providers;
-        break;
-      default:
-        break;
-    }
-  }
+function applyConfig(value) {
+  if (!value || Object.keys(lists).some((key) => value[key] !== undefined && !Array.isArray(value[key]))) throw new Error("Invalid dropdown response. Please retry.");
+  for (const [key, list] of Object.entries(lists)) list.value = value[key] ?? [];
 }
-
+function errorMessage(error) {
+  if ((error.statusCode ?? error.response?.status) === 401) router.push("/");
+  return error.data?.statusMessage || error.message || "Dropdown request failed.";
+}
 async function loadData() {
-  const { data, error } = await useFetch(
-    `${config.public.api}/api/branch/config/getDropDowns`,
-    {
-      headers: {
-        authorization: `${localStorage.getItem("token")}`,
-      },
-    }
-  );
-  if (error.value) {
-    if (error.value.statusCode === 401) {
-      setTimeout(() => {
-        auth.clear();
-        router.push("/");
-      }, 5000);
-    }
-    console.log(error.value);
-    if (popup.value)
-      popup.value.update(
-        `${error.value.statusCode} ${error.value.statusMessage}`,
-        "red"
-      );
-    return;
-  }
-  if (data.value.statusCode === 200) {
-    const tempData = data.value.data;
-    regions.value = tempData.regions;
-    verticals.value = tempData.verticals;
-    hubs.value = tempData.hubs;
-    zones.value = tempData.zones;
-    statusReasons.value = tempData.statusReasons;
-    providers.value = tempData.providers;
-  }
-  loading.value = false;
+  loading.value = true;
+  loadError.value = "";
+  try {
+    if (!canViewDropdowns) throw new Error("You do not have permission to view dropdowns.");
+    const result = await $fetch(`${config.public.api}/api/branch/config/getDropDowns`, {
+      headers: { authorization: localStorage.getItem("token") || "" },
+    });
+    if (result?.statusCode !== 200) throw new Error("Invalid dropdown response. Please retry.");
+    applyConfig(result.data);
+  } catch (error) { loadError.value = errorMessage(error); }
+  finally { loading.value = false; }
+}
+async function updateConfig(updateVal, type, dropType) {
+  if (updating.value) return;
+  actionError.value = "";
+  if (!canEditDropdowns) { actionError.value = "Only Super Admin can change dropdowns."; return; }
+  updating.value = true;
+  try {
+    const result = await $fetch(`${config.public.api}/api/branch/config/updateDropDowns`, {
+      method: "POST",
+      headers: { authorization: localStorage.getItem("token") || "" },
+      body: { updateVal, type, dropType },
+    });
+    if (result?.statusCode !== 200) throw new Error("Invalid dropdown update response. Please retry.");
+    applyConfig(result.data?.value);
+    dropDownAdd.value = false;
+  } catch (error) { actionError.value = errorMessage(error); }
+  finally { updating.value = false; }
 }
 loadData();
 </script>

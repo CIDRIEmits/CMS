@@ -115,6 +115,7 @@
 </template>
 <script setup>
 import { useNotificationsStore } from "~/store/notifications";
+import { hasPermission } from "~/utils/permissions.mjs";
 
 const { title } = defineProps(["title"]);
 const router = useRouter();
@@ -253,13 +254,7 @@ const headers = [
   },
 ].filter((header) => {
   if (header.permissionRequired === null) return true;
-  else {
-    for (let i = 0; i < header.permissionRequired.length; i++) {
-      if (permissions && permissions.includes(header.permissionRequired[i]))
-        return true;
-    }
-    return false;
-  }
+  return header.permissionRequired.some((permission) => hasPermission(permissions, permission.replace(/,$/, "")));
 });
 loadNotification();
 

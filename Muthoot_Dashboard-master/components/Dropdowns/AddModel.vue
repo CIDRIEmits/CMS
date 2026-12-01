@@ -15,8 +15,10 @@
           placeholder="Enter the dropdown name"
         />
       </div>
+      <p v-if="error" role="alert" class="text-red-300">{{ error }}</p>
       <div class="flex mx-auto gap-6">
         <button
+          :disabled="busy"
           @click="
             () => {
               if (dropDownItem !== '') {
@@ -26,9 +28,10 @@
           "
           class="bg-m-red font-bold text-lg px-6 py-3 rounded w-[150px]"
         >
-          Yes
+          {{ busy ? "Saving..." : "Yes" }}
         </button>
         <button
+          :disabled="busy"
           @click="emit('cancelAdd')"
           class="bg-white/10 font-bold text-lg px-6 py-3 rounded w-[150px]"
         >
@@ -40,8 +43,7 @@
 </template>
 
 <script setup>
-import { useNotificationsStore } from "~/store/notifications";
+const { error, busy } = defineProps(["error", "busy"]);
 const dropDownItem = ref("");
 const emit = defineEmits(["addItem", "cancelAdd"]);
-const handleSubmit = async () => {};
 </script>

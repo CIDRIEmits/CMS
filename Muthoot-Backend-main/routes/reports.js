@@ -347,24 +347,22 @@ router.get(
       } else if (query.filter.BranchCode) {
         search.push({
           $match: {
-            "device.Code": {
+            "branch.Code": {
                $regex: new RegExp(query.filter.BranchCode[0], 'i'),
             },
           },
         });
       }
       if (query.filter.timestamp) {
-        console.log(query.filter.timestamp);
-        console.log(new Date(query.filter.timestamp));
         let timeFilter = {
           $match: {
-            timestamp: {
+            day: {
               $gte: query.filter.timestamp[0],
             },
           },
         };
         if (query.filter.timestamp[1])
-          timeFilter["$match"]["timestamp"]["$lte"] = query.filter.timestamp[1];
+          timeFilter["$match"]["day"]["$lte"] = query.filter.timestamp[1];
 
         search.push(timeFilter);
       }

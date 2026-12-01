@@ -1,8 +1,8 @@
 <template>
   <div>
     <apexchart
-      width="250px"
-      height="250px"
+      :width="size"
+      :height="size"
       type="donut"
       :options="options"
       :series="series"
@@ -95,6 +95,9 @@ const options = {
     enabled: false,
   },
 };
-const { pieData } = defineProps(["pieData"]);
+const { pieData, size } = defineProps({
+  pieData: Array,
+  size: { type: [String, Number], default: "250px" },
+});
 const series = pieData;
 </script>

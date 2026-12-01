@@ -13,7 +13,7 @@
           <th class="py-3 pr-4">Duration</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody v-if="dataPass.length">
         <ReportsAttendanceTableContent
           :item="item"
           v-for="item in dataPass"
@@ -21,6 +21,7 @@
           :branch="item.Branch_Name"
         />
       </tbody>
+      <tbody v-else><tr><td colspan="6" class="py-8 text-center">No attendance matches these filters.</td></tr></tbody>
     </table>
   </div>
 </template>

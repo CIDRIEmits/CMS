@@ -8,6 +8,7 @@
     </div>
     <div class="flex items-center gap-3">
       <SVGDelete
+        v-if="allowEdit"
         @click="emit('toggleDropDelete', name)"
         class="text-white/60 cursor-pointer hover:text-white"
       />
@@ -15,7 +16,7 @@
   </div>
 </template>
 <script setup>
-const { name, index } = defineProps(["name", "index"]);
+const { name, index, allowEdit } = defineProps(["name", "index", "allowEdit"]);
 const emit = defineEmits(["toggleDropDelete"]);
 function updateList(list, index) {
   // listRef.value[index].selected = list;

@@ -17,12 +17,13 @@
           >
         </div>
       </div>
+      <p v-if="!canViewManagement && !canViewDropdowns" role="alert" class="p-8 text-white">You do not have access to Admin tools.</p>
       <!-- Table -->
       <div
         class="m-16 flex flex-col w-1/2 justify-center items-center gap-4 text-white"
       >
         <div
-          v-if="permissions.includes('ViewUsers', 'ViewRoles')"
+          v-if="canViewManagement"
           class="bg-white/10 hover:bg-new-blue/10 group hover:text-new-blue rounded flex cursor-pointer py-6 px-6 gap-4 h-full items-center w-full m-2"
           @click="router.push('/dashboard/admin/users')"
         >
@@ -37,7 +38,7 @@
           </div>
         </div>
         <div
-          v-if="permissions.includes('ViewUsers', 'ViewRoles')"
+          v-if="canViewDropdowns"
           class="bg-white/10 hover:bg-new-blue/10 group hover:text-new-blue rounded flex cursor-pointer py-6 px-6 gap-4 h-full items-center w-full m-2"
           @click="router.push('/dashboard/admin/dropdowns')"
         >
@@ -56,8 +57,7 @@
   </div>
 </template>
 <script setup>
-import { useNotificationsStore } from "@/store/notifications";
-const config = useRuntimeConfig();
+import { hasPermission } from "~/utils/permissions.mjs";
 definePageMeta({
   layout: "dashboard",
 });
@@ -65,5 +65,7 @@ useHead({
   title: `Admin`,
 });
 const router = useRouter();
-const permissions = ref(localStorage.getItem("permissions"));
+const permissions = localStorage.getItem("permissions");
+const canViewManagement = hasPermission(permissions, "Administrator") || hasPermission(permissions, "ViewRoles");
+const canViewDropdowns = hasPermission(permissions, "ViewUsers");
 </script>

@@ -91,14 +91,20 @@
   </div>
 </template>
 <script setup>
-const searchParam = ref("");
+const props = defineProps({
+  initialValue: { type: String, default: "" },
+  initialMode: { type: String, default: "Branch Name" },
+});
+const searchParam = ref(props.initialValue);
 const search = ref(null);
 const emit = defineEmits(["update", "modeChange"]);
 const drop = ref(false);
 function clearSearch() {
   if (searchParam.value === "") emit("update", "");
 }
-const selectedSearch = ref("Branch Name");
+const selectedSearch = ref(props.initialMode);
+watch(() => props.initialValue, (value) => { searchParam.value = value; });
+watch(() => props.initialMode, (value) => { selectedSearch.value = value; });
 function updateSearchDrop() {
   drop.value = false;
 }

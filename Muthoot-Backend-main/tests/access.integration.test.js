@@ -68,6 +68,8 @@ function matches(object, query) {
       return Object.entries(condition).every(([op, expected]) => {
         if (op === "$in") return actual.some((a) => expected.includes(a));
         if (op === "$gte") return actual.some((a) => a >= expected);
+        if (op === "$lte") return actual.some((a) => a <= expected);
+        if (op === "$regex") return actual.some((a) => typeof a === "string" && expected.test(a));
         if (op === "$lt") return actual.some((a) => a < expected);
         if (op === "$eq") return actual.some((a) => a === expected);
         throw new Error(`Unsupported fixture matcher: ${op}`);
@@ -189,6 +191,21 @@ test("diagnostics, raw status and branch dropdowns cannot reveal devices in anot
   const restricted = (await request("/api/branch/config/getDropDowns", "b@test")).body.data;
   assert.deepEqual(restricted.hubs, ["BANGALORE"]);
   assert.deepEqual(restricted.verticals.sort(), ["MFIN", "MVAFL"].sort());
+});
+
+test("attendance filters the saved day and joined branch code without widening access", async () => {
+  const day = rows.attendance[0].day;
+  const query = new URLSearchParams({ "filter[BranchCode][]": "1", "filter[timestamp][]": day });
+  query.append("filter[timestamp][]", day);
+  const filtered = await request(`/api/reports/attendance?${query}`);
+  assert.equal(filtered.status, 200);
+  assert.deepEqual(filtered.body.data.map((row) => row.mac_id), [ids[0]]);
+  const tomorrow = new Date(new Date(day).getTime() + 86400000).toISOString();
+  const empty = await request(`/api/reports/attendance?filter[timestamp][]=${encodeURIComponent(tomorrow)}`);
+  assert.equal(empty.status, 200);
+  assert.equal(empty.body.data.length, 0);
+  const forbidden = await request("/api/reports/attendance?filter[BranchCode][]=4");
+  assert.equal(forbidden.body.data.length, 0);
 });
 
 test("every report/export scopes before pagination/counting, and exports require authentication", async () => {

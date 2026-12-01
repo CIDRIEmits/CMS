@@ -1,6 +1,5 @@
 <template>
   <tr
-    :key="key"
     :class="`bg-new-blue/10 rounded-lg border-b-4 border-white/10 hover:bg-new-blue/20`"
   >
     <td class="py-3 capitalize text-center font-light">
@@ -29,10 +28,10 @@
     </td>
     <td class="py-3 font-normal text-white/80">
       <template
-        v-for="(part, index) in formatMessage(item.message)"
+        v-for="(part, index) in formatReportMessage(item.message)"
         :key="index"
       >
-        <span v-if="index"> </span>
+        <span v-if="index">{{ " " }}</span>
         <span :class="part.className">{{ part.text }}</span>
       </template>
     </td>
@@ -42,7 +41,7 @@
   </tr>
 </template>
 <script setup>
-const { item, key, branch } = defineProps(["item", "key", "branch"]);
+const { item, branch } = defineProps(["item", "branch"]);
 import moment from "moment";
 import { formatReportMessage } from "~/utils/reportMessage.mjs";
 

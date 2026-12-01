@@ -1,115 +1,65 @@
 <template>
-  <div class="h-full w-full max-w-screen-2xl mx-auto">
-    <!-- Skeleton -->
-    <div v-if="loading" class="flex flex-col h-full w-full animate-pulse">
-      <!-- Filter -->
-      <div
-        class="flex h-14 bg-new-blue/10 m-4 rounded-lg items-center pl-4 pr-8 justify-between w-28"
-      ></div>
-      <!-- Alarm & Connectivity -->
-      <div class="flex h-36 w-full px-2 pb-4">
-        <!-- Alarm -->
-        <div class="w-1/2 mx-2 bg-new-blue/10 rounded-lg px-4 py-3"></div>
-        <!-- Connectivity -->
-        <div class="w-1/2 mx-2 bg-new-blue/10 rounded-lg"></div>
-      </div>
-      <div class="flex h-full w-full px-2 pb-4">
-        <div class="flex flex-col h-full w-8/12 mx-2">
-          <div class="w-full h-1/3 mb-4 bg-new-blue/10 rounded-lg"></div>
-          <div class="w-full h-2/3 bg-new-blue/10 rounded-lg"></div>
-        </div>
-        <div class="w-4/12 mx-2 bg-new-blue/10 rounded-lg"></div>
-      </div>
+  <div class="home-dashboard w-full max-w-screen-2xl mx-auto">
+    <div v-if="loading" class="home-loading animate-pulse" aria-label="Loading dashboard">
+      <div class="bg-new-blue/10 rounded-lg"></div>
+      <div class="bg-new-blue/10 rounded-lg"></div>
+      <div class="bg-new-blue/10 rounded-lg"></div>
+      <div class="bg-new-blue/10 rounded-lg"></div>
     </div>
-
-    <!-- Original  -->
-    <div v-else class="flex flex-col h-full w-full">
-      <!-- Filter -->
-      <div class="w-full flex mt-4">
-        <div
-          class="px-4 py-2 bg-new-blue/10 text-white/80 hover:text-new-blue hover:bg-new-blue/20 rounded-lg cursor-pointer flex gap-2 mx-4 mb-4 items-center"
-          @click="filterRef.toggleView()"
-        >
-          <SVGFilter :size="'20'" />
-          <span>Filter</span>
-        </div>
-      </div>
-      <!-- Alarm & Connectivity -->
-      <div class="flex w-full px-2 pb-4" @click="filterRef.toggleView()">
-        <!-- Alarm -->
-        <div class="w-8/12 mx-2 bg-new-blue/10 border border-new-blue/30 rounded-lg px-4 py-3">
-          <span class="font-montserrat font-semibold text-white/90"
-            >Alarm Status</span
-          >
-          <div class="flex w-full">
-            <div class="flex flex-col text-white min-w-fit mr-16">
-              <span class="text-3xl pt-1 font-semibold">{{ data.length }}</span>
+    <div v-else class="home-content">
+      <div class="home-summary">
+        <section class="home-card">
+          <div class="flex items-center justify-between">
+            <h2 class="font-montserrat font-semibold text-white/90">Alarm Status</h2>
+            <button type="button" class="flex items-center gap-1 text-sm text-white/80 hover:text-new-blue" @click="filterRef?.toggleView()">
+              <SVGFilter :size="'20'" /> Filter
+            </button>
+          </div>
+          <div class="flex w-full items-center gap-6 mt-1">
+            <div class="flex flex-col text-white min-w-fit">
+              <span class="text-3xl font-semibold">{{ data.length }}</span>
               <span class="text-xs">Total Alarms</span>
             </div>
-            <ChartProgressBar
-              class="cursor-pointer"
-              :data="progress"
-            />
+            <ChartProgressBar class="cursor-pointer" :data="progress" />
           </div>
-        </div>
-        <!-- Connectivity -->
-        <div class="w-4/12 mx-2 bg-new-blue/10 border border-new-blue/30 rounded-lg px-4 py-3 flex flex-col justify-between">
-          <span class="font-montserrat font-semibold text-white/90"
-            >Connectivity</span
-          >
-          <LandingConnectivity :data="data" />
-        </div>
+        </section>
+        <section class="home-card flex flex-col justify-between">
+          <h2 class="font-montserrat font-semibold text-white/90">Connectivity</h2>
+          <LandingConnectivity :data="data" class="home-connectivity" />
+        </section>
       </div>
-      <!-- Tickets & Hardware -->
-      <div class="ticket flex h-fit w-full px-2 pb-4" @click="filterRef.toggleView()">
-        <div class="flex flex-col w-8/12 mx-2">
-          <div class="w-full mb-4 bg-new-blue/10 border border-new-blue/30 rounded-lg px-4 py-3">
-            <span class="font-montserrat font-semibold text-white/90"
-              >Zone Issues</span
-            >
-            <LandingZoneIssuesGauges
-              :zoneGauge="zoneGauge"
-              :total="data.length"
-              ref="zones"
-              @click="() => modalDropdown()"
-              @sendModalData="(configName) => changeModalData(configName)"
-              class="cursor-pointer"
-            />
-          </div>
-          <div class="w-full flex flex-1 flex-col bg-new-blue/10 border border-new-blue/30 rounded-lg px-4 py-3 justify-between">
-            <span class="font-montserrat font-semibold text-white/90">Hardware Status</span>
-            <!-- Operation Mode -->
-            <LandingOperationMode :data="data" />
-            <span class="font-montserrat font-semibold text-white/90 mt-4"
-              >Offline Chart</span
-            >
-            <ChartArea />
-          </div>
+      <div class="home-details">
+        <div class="home-device-panels">
+          <section class="home-card">
+            <h2 class="font-montserrat font-semibold text-white/90">Zone Issues</h2>
+            <LandingZoneIssuesGauges :zoneGauge="zoneGauge" :total="data.length" class="cursor-pointer" />
+          </section>
+          <section class="home-card home-hardware">
+            <h2 class="font-montserrat font-semibold text-white/90">Hardware Status</h2>
+            <LandingOperationMode :data="data" class="home-operation" />
+            <h2 class="font-montserrat font-semibold text-white/90">Offline Chart</h2>
+            <div class="home-offline-chart"><ChartArea height="100%" class="h-full" /></div>
+          </section>
         </div>
-        <div class="w-4/12 mx-2 bg-new-blue/10 border border-new-blue/30 rounded-lg flex flex-col px-4 py-3" >
-          <span class="font-montserrat font-semibold text-white/90"
-            >Ticket Raised</span
-          >
-          <div class="flex flex-col justify-around items-center h-full my-2">
-            <ChartPieChart :pieData="pieData" />
-            <ChartPieChartLabels :pieData="pieData" />
-          </div>
-        </div>
+        <section class="home-card home-tickets">
+          <h2 class="font-montserrat font-semibold text-white/90">Ticket Raised</h2>
+          <div class="home-ticket-chart"><ChartPieChart :pieData="pieData" size="100%" class="h-full" /></div>
+          <ChartPieChartLabels :pieData="pieData" :compact="true" />
+        </section>
       </div>
-      <CommonFilters ref="filterRef" :data="tempData" @update="(f) => filter(f)" />
     </div>
+    <CommonFilters v-if="!loading" ref="filterRef" :data="tempData" @update="(f) => filter(f)" />
   </div>
 </template>
 <script setup>
 import { useNotificationsStore } from "@/store/notifications";
-import Zones from "@/data/zones";
 import { isVisibleOnStatusList } from "@/utils/statusVisibility";
 const config = useRuntimeConfig();
 definePageMeta({
   layout: "dashboard",
 });
 useHead({
-  title: `Alerts`,
+  title: `Home`,
 });
 const { $io } = useNuxtApp();
 const io = $io(localStorage.getItem("token"));
@@ -127,9 +77,6 @@ let zoneGauge = ref([]);
 const progress = computed(() => [data.value.length, data.value.filter((d) => d.CMS_status === 'online').length]);
 // let connectivityData = ref([0,0,0]);
 let gFilters = [];
-let zones = ref(null);
-let showModal = ref(false);
-let modalData = ref(null);
 let pieData = ref([30, 40, 20, 10, 40, 50]);
 async function loadData() {
   const {
@@ -205,17 +152,6 @@ function filter(filters) {
   // zones.value.updateGauge();
 }
 
-function modalDropdown() {
-  showModal.value = !showModal.value;
-  document.getElementsByTagName("HTML")[0].classList.toggle("overflow-hidden");
-}
-function changeModalData(configName) {
-  modalData.value = data.value.filter((d) => d[configName] === 1) || [];
-  modalData.value = modalData.value.map(
-    (item) => item.device.Branch_name || "Unknown"
-  );
-  console.log(modalData.value);
-}
 loadData();
 io.connect();
 io.on("data", (newData) => {
@@ -238,3 +174,25 @@ io.on("data", (newData) => {
   filter(gFilters);
 });
 </script>
+<style scoped>
+.home-dashboard { height: 100%; min-height: 0; padding: 12px 16px; }
+.home-content { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; }
+.home-summary, .home-details { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
+.home-details { flex: 1; min-height: 0; }
+.home-card { min-width: 0; padding: 10px 12px; border: 1px solid rgb(48 230 255 / .3); border-radius: 6px; background: rgb(48 230 255 / .1); }
+.home-device-panels { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.home-hardware { display: flex; flex: 1; flex-direction: column; gap: 6px; min-height: 0; }
+.home-offline-chart { flex: 1; min-height: 90px; }
+.home-tickets { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; min-height: 0; }
+.home-tickets > h2 { align-self: flex-start; }
+.home-ticket-chart { width: min(100%, 250px); height: clamp(160px, 30vh, 250px); flex-shrink: 1; min-height: 160px; }
+.home-loading { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 100px 1fr; gap: 12px; height: 100%; }
+.home-connectivity :deep(.ml-8) { margin-left: 8px; }
+.home-operation :deep(.ml-5) { margin-left: 8px; }
+@media (max-width: 1023px), (max-height: 599px) {
+  .home-dashboard, .home-content { height: auto; }
+  .home-summary, .home-details { grid-template-columns: minmax(0, 1fr); }
+  .home-offline-chart { flex: none; height: 160px; }
+  .home-tickets { gap: 12px; }
+}
+</style>

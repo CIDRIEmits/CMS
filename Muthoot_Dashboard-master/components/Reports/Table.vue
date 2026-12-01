@@ -26,7 +26,7 @@
           <td class="h-[50px]"></td>
         </tr>
       </tbody>
-      <tbody v-else>
+      <tbody v-else-if="dataPass.length">
         <ReportsTableContent
           :item="item"
           v-for="item in dataPass"
@@ -34,6 +34,7 @@
           :branch="item.Branch_Name"
         />
       </tbody>
+      <tbody v-else><tr><td colspan="6" class="py-8 text-center">No history matches these filters.</td></tr></tbody>
     </table>
   </div>
 </template>
