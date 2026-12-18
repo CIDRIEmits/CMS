@@ -12,14 +12,22 @@
       {{ branch || "--" }}
     </td>
     <td class="py-3 capitalize text-center font-light">
-      {{
-        item.checkIn
-          ? moment
-              .utc(item.checkIn)
+      <!-- After a panel restart the recorded time is the restart, not the real opening. -->
+      <span
+        v-if="item.possibleRestart"
+        class="text-m-yellow font-medium"
+        :title="restartTitle"
+      >Possible restart</span>
+      <template v-else>
+        {{
+          item.checkIn
+            ? moment
+                .utc(item.checkIn)
 
-              .format("h:mm A")
-          : "--"
-      }}
+                .format("h:mm A")
+            : "--"
+        }}
+      </template>
     </td>
     <td class="py-3 capitalize text-center font-light">
       {{
@@ -33,7 +41,7 @@
     </td>
     <td class="py-3 capitalize text-right pr-16">
       {{
-        item.duration
+        item.duration && !item.possibleRestart
           ? item.duration
             ? dateFormat(item.duration)
             : "Unknown"
@@ -45,6 +53,10 @@
 <script setup>
 const { item, branch } = defineProps(["item", "branch"]);
 import moment from "moment-timezone";
+
+const restartTitle = item.checkIn
+  ? `Panel restarted around ${moment.utc(item.checkIn).format("h:mm A")}. The actual opening time is unknown.`
+  : "Panel restarted. The actual opening time is unknown.";
 
 function dateFormat(time1) {
   let dateList = [];

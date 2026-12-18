@@ -7,6 +7,7 @@ import { hasExtendedZoneData, normalizeZoneFields } from "../utils/mqttCompatibi
 import { io as socket } from "./backend.js";
 import { logger } from "./logger.js";
 import { recordMqttIngress } from "../services/mqttDiagnostics.service.js";
+import { isReconnect, restartVerdict, RESTART_WINDOW_MS } from "../utils/restartDetection.js";
 
 const ModeLongs = {
     D: "Day",
@@ -234,7 +235,10 @@ const handleMessage = async(msg) => {
                             {
                                 $setOnInsert: {
                                     checkIn: Day.toISOString(),
+                                    checkInAt: deviceState.Last_Seen,
                                 },
+                                // Real time of a Night -> Day change, used to spot a panel restart.
+                                ...(oldValue === 'N' ? { $set: { dayChangeAt: deviceState.Last_Seen } } : {}),
                                 $unset: {
                                     checkOut: true,
                                     duration: true
@@ -251,7 +255,8 @@ const handleMessage = async(msg) => {
                     start.setHours(0,0,0,0);
                     const attendance = await database.attendance.findOne({ day: start.toISOString(), mac_id: deviceState.mac_id });
                     let duration = null;
-                    if(attendance && attendance.checkIn) {
+                    // After a restart the check-in is the restart time, not the opening time.
+                    if(attendance && attendance.checkIn && !attendance.possibleRestart) {
                         duration = Night - new Date(attendance.checkIn);
                     }
                     if(process.env.DEVELOPMENT !== 'true') await database.attendance.updateOne({ day: start.toISOString(), mac_id: deviceState.mac_id }, {
@@ -275,6 +280,9 @@ const handleMessage = async(msg) => {
 
             // Connectivity
             if (key === "Net_Con") {
+                if (isReconnect(oldValue, newValue)) {
+                    await reportPossibleRestart(deviceState, branch);
+                }
                 if (newValue === "wifi") {
                     logger.log(
                         "info",
@@ -329,6 +337,45 @@ const handleMessage = async(msg) => {
     }
     // Zone
     await zoneCheck(deviceState, device, branch, prevState);
+};
+
+// A panel that restarted overnight boots in Day mode. When it reconnects shortly after
+// a Night -> Day change, flag the day's opening and warn the team once.
+const reportPossibleRestart = async (deviceState, branch) => {
+    if (process.env.DEVELOPMENT === 'true') return;
+    try {
+        const now = deviceState.Last_Seen;
+        const doc = await database.attendance.findOne({
+            mac_id: deviceState.mac_id,
+            dayChangeAt: { $gte: new Date(now.getTime() - RESTART_WINDOW_MS) },
+        });
+        const verdict = restartVerdict(doc, now);
+        if (!verdict.restarted) return;
+        // Only the first reconnect after a given Night -> Day change reports it.
+        const claim = await database.attendance.updateOne(
+            { _id: doc._id, restartReportedFor: { $ne: doc.dayChangeAt } },
+            { $set: { restartReportedFor: doc.dayChangeAt, ...(verdict.openingAffected ? { possibleRestart: true } : {}) } }
+        );
+        if (!claim.modifiedCount) return;
+        logger.log(
+            "warning",
+            "Panel restarted: bY:Night to bY:Day without a mode change",
+            { deviceState, key: "Op_Mode", type: "restart" }
+        );
+        notify(socket, database, {
+            title: "Panel Restarted - Now in Day Mode",
+            message: `Panel restarted and is now in Day mode
+                    Name: ${branch.Branch_Name || "--"}
+                    Code: ${branch.Code || "--"}
+                    Region: ${branch.Region|| "--"}
+                    Vertical: ${branch.Vertical|| "--"}
+                    Mode: ${ModeLongs[deviceState.Op_Mode]}`,
+            color: "yellow",
+            link: `/dashboard/status/${deviceState.mac_id}`
+        });
+    } catch (e) {
+        console.error("Restart detection failed", e);
+    }
 };
 
 const zoneCheck = async (deviceState, device, branch, prevState) => {

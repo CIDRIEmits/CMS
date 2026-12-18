@@ -235,7 +235,9 @@ router.get("/attendance/download", (req, _res, next) => {
             $project: {
               _id: 0,
               Day: "$day",
-              "Check In Time": { $ifNull: ["$checkIn", "--"] },
+              // After a restart the recorded check-in is the restart time, so it is not reported as the opening.
+              "Check In Time": { $cond: [{ $eq: ["$possibleRestart", true] }, "--", { $ifNull: ["$checkIn", "--"] }] },
+              Note: { $cond: [{ $eq: ["$possibleRestart", true] }, "Possible restart", ""] },
               "Check Out Time": { $ifNull: ["$checkOut", "--"] },
               Duration: "$duration",
               "Mac Id": "$mac_id",
@@ -429,6 +431,7 @@ router.get(
             checkIn: 1,
             checkOut: 1,
             duration: 1,
+            possibleRestart: 1,
             mac_id: 1,
             Branch_Name: "$branch.Branch_Name",
           },
