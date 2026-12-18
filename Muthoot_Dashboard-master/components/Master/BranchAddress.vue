@@ -51,33 +51,43 @@
         />
         <div class="w-3/4 flex">
           <CommonText
+            @change="(value) => emit('update', value, 'District')"
             :title="'District'"
             :data="data.branch?.District || data?.District"
             :placeholder="'Ernakulam'"
-            :disabled="true"
+            :disabled="!manualAddress"
             class="w-1/2 ml-2"
             ref="district"
           />
           <CommonText
+            @change="(value) => emit('update', value, 'State')"
             :title="'State'"
             :data="data.branch?.State || data?.State"
             :placeholder="'Kerala'"
-            :disabled="true"
+            :disabled="!manualAddress"
             class="w-1/2 ml-2"
             ref="state"
           />
         </div>
       </div>
+      <span v-if="lookupNote" class="text-xs text-yellow-500">{{ lookupNote }}</span>
     </div>
   </div>
 </template>
 <script setup>
 import { useNotificationsStore } from "@/store/notifications";
+import { lookupPincode } from "~/utils/pincodeLookup.mjs";
 const { data } = defineProps(["data"]);
 const emit = defineEmits(["update"]);
 const pincodeRef = ref(null);
 const district = ref(null);
 const state = ref(null);
+// District and State are filled automatically from the pincode lookup. When the
+// lookup has no record of the pincode (or cannot be reached) they become
+// editable so the branch can still be registered.
+const manualAddress = ref(false);
+const lookupNote = ref("");
+let lookupId = 0;
 const notification = useNotificationsStore();
 const { add } = notification;
 
@@ -95,36 +105,45 @@ if(data && data.branch?.Pin_Code && (!data.branch?.District || !data.branch?.Sta
 }
 
 async function pincodeHandle(pincode) {
+  const id = ++lookupId;
   if (pincode === null) {
+    manualAddress.value = false;
+    lookupNote.value = "";
     emit("update", null, "Pin_Code");
     emit("update", null, "District");
     emit("update", null, "State");
     return;
   }
-  if (pincode > 99999 && !isNaN(pincode)) {
-    const { data: apiData, error } = await useFetch(
-      `https://api.postalpincode.in/pincode/${pincode}`
-    );
-    if (apiData.value?.[0] && apiData.value[0].Status === "Success") {
-      district.value.edit(apiData.value[0].PostOffice[0].District);
-      state.value.edit(apiData.value[0].PostOffice[0].State);
-      emit("update", pincode, "Pin_Code");
-      emit("update", apiData.value[0].PostOffice[0].District, "District");
-      emit("update", apiData.value[0].PostOffice[0].State, "State");
-    }
-    if (apiData.value[0].Status === "Error") {
-      add({
-        title: "Invalid pincode",
-        text: "The entered pincode "+pincode+" is invalid",
-        color: "red",
-      });
-      pincodeRef.value.edit("");
-      district.value.edit("");
-      state.value.edit("");
-      emit("update", null, "Pin_Code");
-      emit("update", null, "District");
-      emit("update", null, "State");
-    }
+  if (!(pincode > 99999) || isNaN(pincode)) {
+    return;
   }
+
+  const result = await lookupPincode(pincode, (url) => $fetch(url, { timeout: 8000 }));
+  if (id !== lookupId) {
+    return; // a newer pincode was entered while this lookup was running
+  }
+
+  if (result.status === "found") {
+    manualAddress.value = false;
+    lookupNote.value = "";
+    district.value?.edit(result.district);
+    state.value?.edit(result.state);
+    emit("update", pincode, "Pin_Code");
+    emit("update", result.district, "District");
+    emit("update", result.state, "State");
+    return;
+  }
+
+  // Not found or lookup unavailable: the pincode itself is still accepted.
+  manualAddress.value = true;
+  lookupNote.value =
+    result.status === "failed"
+      ? "Could not look up this pincode right now. Please enter District and State."
+      : "This pincode was not found automatically. Please enter District and State.";
+  district.value?.edit("");
+  state.value?.edit("");
+  emit("update", pincode, "Pin_Code");
+  emit("update", null, "District");
+  emit("update", null, "State");
 }
 </script>
