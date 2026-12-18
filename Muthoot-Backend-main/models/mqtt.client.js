@@ -35,7 +35,7 @@ export const mqttOnMessage = async (topic, message) => {
             throw new Error("MQTT payload must be an object with a non-empty string mac_id");
         }
         console.log("-------MQTT Message Received", deviceState.mac_id);
-        await handleMessage({ topic, payload: deviceState });
+        await handleMessage({ topic, payload: deviceState, receivedAt });
     } catch (e) {
         console.error("MQTT message processing failed", e);
     }
@@ -81,6 +81,10 @@ const handleMessage = async(msg) => {
     }
 
     deviceState["Date_time"] = dateObj.toISOString();
+    // When the server last heard from this device. The device's own Date_time can
+    // be days or months wrong (its clock resets after a power loss), so online/offline
+    // detection must use this instead.
+    deviceState.Last_Seen = msg.receivedAt || new Date();
     normalizeZoneFields(deviceState);
     deviceState.device = {};
     deviceState.branch = {};
@@ -136,7 +140,7 @@ const handleMessage = async(msg) => {
         const oldValue = prevState[key];
         const newValue = deviceState[key];
 
-        if (["_id", "mac_id", "Date_time"].includes(key)) {
+        if (["_id", "mac_id", "Date_time", "Last_Seen"].includes(key)) {
             continue;
         }
         if (oldValue !== newValue) {

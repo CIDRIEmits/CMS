@@ -42,11 +42,14 @@
 </template>
 <script setup>
 import { useNotificationsStore } from "@/store/notifications";
+import { createStatusBatcher, isDeviceStatusTitle } from "~/utils/notificationBatch.mjs";
 const { shouldConnect } = defineProps(["shouldConnect"]);
 const { $io } = useNuxtApp();
 const io = $io(localStorage.getItem("token"));
 const notification = useNotificationsStore();
 const notifications = computed(() => notification.notifications);
+// Device Online/Offline bursts are grouped into one summary toast.
+const statusBatcher = createStatusBatcher({ add: (item) => notification.add(item) });
 const critical = computed(() => notification.critical);
 const cleanupTimer = setInterval(() => {
   notification.clean();
@@ -56,6 +59,7 @@ let dueRefresh = false;
 let dueInterval = null;
 onBeforeUnmount(() => {
   clearInterval(cleanupTimer);
+  statusBatcher.dispose();
   io.disconnect();
 });
 // io.on("connect", () => {
@@ -82,11 +86,16 @@ onBeforeUnmount(() => {
 //   });
 // });
 io.on("notification", (data) => {
-  notification.add({
+  const item = {
     title: data.title,
     text: data.message,
     color: data.color,
     link: data.link,
-  });
+  };
+  if (isDeviceStatusTitle(data.title)) {
+    statusBatcher.push(item);
+  } else {
+    notification.add(item);
+  }
 });
 </script>

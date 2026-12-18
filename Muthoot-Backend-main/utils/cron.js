@@ -18,16 +18,27 @@ const task = {
 }
 
 
+export const OFFLINE_AFTER_MS = 60 * 60 * 1000;
+
+// When the server last heard from the device. Falls back to the device's own
+// Date_time only for records saved before Last_Seen existed.
+export function lastHeardFrom(item) {
+    if (item.Last_Seen) {
+        const seen = new Date(item.Last_Seen);
+        if (!isNaN(seen.getTime())) return seen;
+    }
+    return moment(item["Date_time"]).toDate();
+}
+
 export async function offlineCronJob() {
     const items = await database.buffer.find().toArray();
     for (let item of items) {
         if(item.CMS_status === "offline") continue;
     
-        const dateObj = moment(item["Date_time"]).toDate();
-        // check if dateObj is 12 hours older than current time
+        const dateObj = lastHeardFrom(item);
         const now = new Date();
         const diff = now - dateObj;
-        if(diff > 60 * 60 * 1000) {
+        if(diff > OFFLINE_AFTER_MS) {
             item.CMS_status = "offline";
             void emitScoped("data", item);
             logger.log(
@@ -66,6 +77,8 @@ Vertical: ${branch.Vertical|| "--"}`, // Device in ${branch.Branch_Name || "--"}
                 dayData = { day, devices: [] };
                 offlineChart.data.push(dayData);
             }
+            // Each device counts once per day; skip the rewrite when nothing changed.
+            if (dayData.devices.includes(item.mac_id)) continue;
             dayData.devices.push(item.mac_id);
             if (offlineChart.data.length > 30) {
                 offlineChart.data.shift();

@@ -1,4 +1,5 @@
 import { defineStore } from "pinia";
+import { keepToast } from "~/utils/notificationBatch.mjs";
 
 interface Notification {
   title: string;
@@ -6,8 +7,6 @@ interface Notification {
   color?: "green" | "red" | "yellow";
   time: Date;
 }
-
-const TIMEOUT = 5000;
 
 const audio = new Audio("/notifications.mp3");
 const emergencyAudio = new Audio("/emergency.mp3");
@@ -37,9 +36,7 @@ export const useNotificationsStore = defineStore("notifications", {
     },
     clean() {
       const now = new Date().getTime();
-      this.notifications = this.notifications.filter((n) =>
-        n.color && n.color !== "green" ? true : now - n.time.getTime() < TIMEOUT
-      );
+      this.notifications = this.notifications.filter((n) => keepToast(n, now));
     },
     remove(id: number) {
       this.notifications = this.notifications.filter((n) => n.id !== id);
