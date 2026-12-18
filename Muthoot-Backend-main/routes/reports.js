@@ -6,6 +6,11 @@ import { database, roles } from "../services/mongodb.service.js";
 import { PermissionField } from "../utils/constants.js";
 import { AsyncParser } from "@json2csv/node";
 
+import { deviceAndBranchStages } from "../utils/reportDevice.js";
+import { toCsv } from "../utils/csv.js";
+
+const HISTORY_CSV_COLUMNS = ["_id", "level", "timestamp", "mac_id", "key", "type", "message", "duration", "Branch_Name", "Branch_Code", "Region"];
+
 const router = express.Router();
 
 router.get(
@@ -93,48 +98,7 @@ router.get(
         {
           $sort: { timestamp: sortOrder },
         },
-        {
-          $lookup: {
-            from: "devices",
-            localField: "mac_id",
-            foreignField: "Device_ID",
-            as: "device",
-          },
-        },
-        {
-          $unwind: {
-            path: "$device",
-            preserveNullAndEmptyArrays: true,
-          },
-        },
-        {
-          $addFields: {
-            device: {
-              $cond: [{ $eq: ["$device", null] }, {}, "$device"],
-            },
-          },
-        },
-        {
-          $lookup: {
-            from: "branches",
-            localField: "device.Branch_Code",
-            foreignField: "Code",
-            as: "branch",
-          },
-        },
-        {
-          $unwind: {
-            path: "$branch",
-            preserveNullAndEmptyArrays: true,
-          },
-        },
-        {
-          $addFields: {
-            branch: {
-              $cond: [{ $eq: ["$branch", null] }, {}, "$branch"],
-            },
-          },
-        },
+        ...deviceAndBranchStages(),
         ...search,
         {
           $skip: (page - 1) * size,
@@ -152,6 +116,8 @@ router.get(
             duration: 1,
             mac_id: 1,
             Branch_Name: "$branch.Branch_Name",
+            Branch_Code: "$branch.Code",
+            Region: "$branch.Region",
           },
         },
       ];
@@ -182,48 +148,7 @@ router.get("/attendance/download", (req, _res, next) => {
         let todayISO = today.toISOString();
         const pipeline = [
         { $match: scopeMatch(req.scope) },
-          {
-            $lookup: {
-              from: "devices",
-              localField: "mac_id",
-              foreignField: "Device_ID",
-              as: "device",
-            },
-          },
-          {
-            $unwind: {
-              path: "$device",
-              preserveNullAndEmptyArrays: true,
-            },
-          },
-          {
-            $addFields: {
-              device: {
-                $cond: [{ $eq: ["$device", null] }, {}, "$device"],
-              },
-            },
-          },
-          {
-            $lookup: {
-              from: "branches",
-              localField: "device.Branch_Code",
-              foreignField: "Code",
-              as: "branch",
-            },
-          },
-          {
-            $unwind: {
-              path: "$branch",
-              preserveNullAndEmptyArrays: true,
-            },
-          },
-          {
-            $addFields: {
-              branch: {
-                $cond: [{ $eq: ["$branch", null] }, {}, "$branch"],
-              },
-            },
-          },
+          ...deviceAndBranchStages(),
           {
             $match: {
               day: {
@@ -376,48 +301,7 @@ router.get(
             mac_id: 1,
           },
         },
-        {
-          $lookup: {
-            from: "devices",
-            localField: "mac_id",
-            foreignField: "Device_ID",
-            as: "device",
-          },
-        },
-        {
-          $unwind: {
-            path: "$device",
-            preserveNullAndEmptyArrays: true,
-          },
-        },
-        {
-          $addFields: {
-            device: {
-              $cond: [{ $eq: ["$device", null] }, {}, "$device"],
-            },
-          },
-        },
-        {
-          $lookup: {
-            from: "branches",
-            localField: "device.Branch_Code",
-            foreignField: "Code",
-            as: "branch",
-          },
-        },
-        {
-          $unwind: {
-            path: "$branch",
-            preserveNullAndEmptyArrays: true,
-          },
-        },
-        {
-          $addFields: {
-            branch: {
-              $cond: [{ $eq: ["$branch", null] }, {}, "$branch"],
-            },
-          },
-        },
+        ...deviceAndBranchStages(),
         ...search,
         {
           $skip: (page - 1) * size,
@@ -528,48 +412,7 @@ router.get("/history/exportData", permissionMiddleware(roles, PermissionField.Fl
       {
         $sort: { timestamp: -1 },
       },
-      {
-        $lookup: {
-          from: "devices",
-          localField: "mac_id",
-          foreignField: "Device_ID",
-          as: "device",
-        },
-      },
-      {
-        $unwind: {
-          path: "$device",
-          preserveNullAndEmptyArrays: true,
-        },
-      },
-      {
-        $addFields: {
-          device: {
-            $cond: [{ $eq: ["$device", null] }, {}, "$device"],
-          },
-        },
-      },
-      {
-        $lookup: {
-          from: "branches",
-          localField: "device.Branch_Code",
-          foreignField: "Code",
-          as: "branch",
-        },
-      },
-      {
-        $unwind: {
-          path: "$branch",
-          preserveNullAndEmptyArrays: true,
-        },
-      },
-      {
-        $addFields: {
-          branch: {
-            $cond: [{ $eq: ["$branch", null] }, {}, "$branch"],
-          },
-        },
-      },
+      ...deviceAndBranchStages(),
       ...search,
       {
         $limit: 100,
@@ -584,16 +427,14 @@ router.get("/history/exportData", permissionMiddleware(roles, PermissionField.Fl
           duration: 1,
           mac_id: 1,
           Branch_Name: "$branch.Branch_Name",
+          Branch_Code: "$branch.Code",
+          Region: "$branch.Region",
         },
       },
     ];
     let data = await database.logs.aggregate(pipeline).toArray();
-    const headers = Object.keys(data[0] ?? { timestamp: "", mac_id: "", message: "" });
-    const rows = data.map((row) => headers.map((header) => row[header]));
-    const csvData = [
-      headers.join(","),
-      ...rows.map((row) => row.join(",")),
-    ].join("\n");
+    // Fixed columns: a first row without a branch must not remove the branch columns.
+    const csvData = toCsv(HISTORY_CSV_COLUMNS, data);
     res.setHeader("Content-Type", "text/csv");
     res.setHeader("Content-Disposition", "attachment; filename=data.csv");
     res.send(csvData);

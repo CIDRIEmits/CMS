@@ -11,6 +11,12 @@
     <td class="py-3 capitalize pl-8 text-center">
       {{ branch || "--" }}
     </td>
+    <td class="py-3 text-center font-light">
+      {{ item.Branch_Code || "--" }}
+    </td>
+    <td class="py-3 text-center font-light">
+      {{ item.Region || "--" }}
+    </td>
     <td class="py-3 capitalize">
       <span
         :class="`py-2 px-4 mx-auto text-center rounded w-32 block ${

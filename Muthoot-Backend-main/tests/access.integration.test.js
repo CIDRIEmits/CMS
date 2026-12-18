@@ -78,6 +78,27 @@ function matches(object, query) {
     return actual.includes(condition);
   });
 }
+// The few aggregation expressions the report pipelines use in $addFields.
+function evaluate(expression, doc, item) {
+  const run = (e) => evaluate(e, doc, item);
+  if (typeof expression === "string") {
+    if (expression.startsWith("$$this.")) return item?.[expression.slice(7)];
+    if (expression.startsWith("$")) return expression.slice(1).split(".").reduce((value, key) => value?.[key], doc);
+    return expression;
+  }
+  if (Array.isArray(expression)) return expression.map(run);
+  if (!expression || typeof expression !== "object") return expression;
+  const [operator, args] = Object.entries(expression)[0] ?? [];
+  if (!operator?.startsWith("$")) return Object.fromEntries(Object.entries(expression).map(([k, v]) => [k, run(v)]));
+  if (operator === "$ifNull") return args.map(run).find((v) => v !== undefined && v !== null);
+  if (operator === "$replaceAll") return run(args.input).split(args.find).join(args.replacement);
+  if (operator === "$toLower") return String(run(args) ?? "").toLowerCase();
+  if (operator === "$arrayElemAt") return run(args[0])?.[args[1]];
+  if (operator === "$filter") return run(args.input).filter((entry) => evaluate(args.cond, doc, entry));
+  if (operator === "$eq") return run(args[0]) === run(args[1]);
+  if (operator === "$cond") return run(args[0]) ? run(args[1]) : run(args[2]);
+  throw new Error(`Unsupported fixture expression: ${operator}`);
+}
 function cursor(items) {
   return { sort() { return this; }, limit() { return this; }, toArray: async () => structuredClone(items) };
 }
@@ -111,11 +132,14 @@ const database = Object.fromEntries(Object.keys(rows).map((name) => [name, {
       else if (stage.$limit) result = result.slice(0, stage.$limit);
       else if (stage.$lookup) {
         const l = stage.$lookup;
-        result = result.map((r) => ({ ...r, [l.as]: structuredClone(rows[l.from].filter((f) => values(r, l.localField.split(".")).includes(f[l.foreignField]))) }));
+        result = result.map((r) => ({ ...r, [l.as]: structuredClone(rows[l.from].filter((f) => values(r, l.localField.split(".")).flat().includes(f[l.foreignField]))) }));
       } else if (stage.$unwind) {
         const field = stage.$unwind.path.slice(1);
         result = result.flatMap((r) => r[field]?.length ? r[field].map((v) => ({ ...r, [field]: v })) : [{ ...r, [field]: {} }]);
       } else if (stage.$addFields?.convertedDay) result = result.map((r) => ({ ...r, convertedDay: new Date(r.day) }));
+      else if (stage.$addFields) result = result.map((r) => ({ ...r, ...Object.fromEntries(Object.entries(stage.$addFields).map(([k, v]) => [k, evaluate(v, r)])) }));
+      else if (stage.$project) result = result.map((r) => Object.fromEntries(Object.entries(stage.$project)
+        .map(([k, v]) => [k, v === 1 ? r[k] : evaluate(v, r)]).concat([["_id", r._id]]).filter(([, v]) => v !== undefined)));
       else if (stage.$group) result = [{ TotalCheckIn: result.filter((r) => r.checkIn).length, TotalCheckOut: result.filter((r) => r.checkOut).length }];
     }
     return cursor(result);
@@ -230,6 +254,58 @@ test("every report/export scopes before pagination/counting, and exports require
   assert.equal((await fetch(base + "/api/reports/history/exportData")).status, 401);
   assert.equal((await fetch(base + "/api/reports/attendance/download")).status, 401);
   assert.equal((await request("/api/reports/history", "unassigned@test")).body.data.length, 0);
+});
+
+// Registry records written the older ways, with report rows in the standard form.
+async function withOldStyleRegistry(run) {
+  const saved = { devices: structuredClone(rows.devices), logs: structuredClone(rows.logs), branches: structuredClone(rows.branches) };
+  const compact = "AABBCCDD0011";
+  const standard = "AA:BB:CC:DD:00:11";
+  const twice = "AA:BB:CC:DD:00:22";
+  rows.branches.find((b) => b.Code === "1").Region = "South, Zone A";
+  rows.devices.push(
+    { Device_ID: compact, Branch_Code: "1" },
+    { Device_ID: "aabbccdd0022", Branch_Code: "2" },
+    { Device_ID: twice, Branch_Code: "3" },
+  );
+  rows.logs.splice(0, rows.logs.length,
+    { mac_id: "FF:FF:FF:FF:FF:FF", timestamp: new Date(), message: "Unregistered panel" },
+    { mac_id: standard, timestamp: new Date(), message: "Compact registry record" },
+    { mac_id: twice, timestamp: new Date(), message: "Registered twice" },
+  );
+  try {
+    await run({ standard, twice });
+  } finally {
+    for (const name of Object.keys(saved)) rows[name].splice(0, rows[name].length, ...saved[name]);
+  }
+}
+
+test("history shows branch code and region, including for devices registered without colons", async () => {
+  await withOldStyleRegistry(async ({ standard, twice }) => {
+    const result = await request("/api/reports/history", "admin@test");
+    assert.equal(result.status, 200);
+    const data = result.body.data;
+    assert.equal(data.length, 3, "a device registered twice must not duplicate its row");
+    const byMac = Object.fromEntries(data.map((row) => [row.mac_id, row]));
+    assert.deepEqual([byMac[standard].Branch_Name, byMac[standard].Branch_Code, byMac[standard].Region], ["K1", "1", "South, Zone A"]);
+    assert.equal(byMac[twice].Branch_Code, "3", "the standard-form registry entry wins");
+    assert.equal(byMac["FF:FF:FF:FF:FF:FF"].Branch_Code, undefined);
+
+    const byCode = await request("/api/reports/history?filter[BranchCode][]=1", "admin@test");
+    assert.deepEqual(byCode.body.data.map((row) => row.mac_id), [standard]);
+  });
+});
+
+test("history export keeps its columns when the first row has no branch, and quotes commas", async () => {
+  await withOldStyleRegistry(async ({ standard }) => {
+    const response = await fetch(base + "/api/reports/history/exportData", { headers: { authorization: token("admin@test") } });
+    assert.equal(response.status, 200);
+    const lines = (await response.text()).split("\n");
+    assert.equal(lines[0], "_id,level,timestamp,mac_id,key,type,message,duration,Branch_Name,Branch_Code,Region");
+    assert.equal(lines.length, 4);
+    assert.ok(lines[1].endsWith(",Unregistered panel,,,,"), lines[1]);
+    assert.ok(lines.find((line) => line.includes(standard)).endsWith(',K1,1,"South, Zone A"'));
+  });
 });
 
 test("a scoped account cannot assign access, edit roles, or change global categories", async () => {

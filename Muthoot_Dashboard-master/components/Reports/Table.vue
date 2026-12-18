@@ -8,6 +8,8 @@
           <th class="py-3 pr-4">Date</th>
           <th class="py-3 pl-4">Mac ID</th>
           <th class="py-3">Branch</th>
+          <th class="py-3">Branch Code</th>
+          <th class="py-3">Region</th>
           <th class="py-3">Level</th>
           <th class="py-3">Message</th>
           <th class="py-3 pr-4">Duration</th>
@@ -24,6 +26,8 @@
           <td class="h-[50px]"></td>
           <td class="h-[50px]"></td>
           <td class="h-[50px]"></td>
+          <td class="h-[50px]"></td>
+          <td class="h-[50px]"></td>
         </tr>
       </tbody>
       <tbody v-else-if="dataPass.length">
@@ -34,7 +38,7 @@
           :branch="item.Branch_Name"
         />
       </tbody>
-      <tbody v-else><tr><td colspan="6" class="py-8 text-center">No history matches these filters.</td></tr></tbody>
+      <tbody v-else><tr><td colspan="8" class="py-8 text-center">No history matches these filters.</td></tr></tbody>
     </table>
   </div>
 </template>
