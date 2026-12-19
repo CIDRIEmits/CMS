@@ -87,6 +87,7 @@
   </div>
 </template>
 <script setup>
+import { apiRequest } from "~/utils/apiRequest.mjs";
 const config = useRuntimeConfig();
 
 const { data, macID } = defineProps(["data", "macID"]);
@@ -109,7 +110,7 @@ const verticals = ref([]);
 const zones = ref([]);
 
 const loadData = async () => {
-  const { data, error } = await useFetch(
+  const { data, error } = await apiRequest(
     `${config.public.api}/api/branch/config/getBranchDropDowns`,
     {
       headers: {
@@ -118,7 +119,7 @@ const loadData = async () => {
     }
   );
 
-  if (data.value.statusCode === 200) {
+  if (data.value?.statusCode === 200) {
     regions.value = data.value.data.regions;
     hubs.value = data.value.data.hubs;
     verticals.value = data.value.data.verticals;

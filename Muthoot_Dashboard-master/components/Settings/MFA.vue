@@ -66,6 +66,7 @@
 </template>
 
 <script setup>
+  import { apiRequest } from "~/utils/apiRequest.mjs";
   import { useNotificationsStore } from "@/store/notifications";
   const data = ref({});
   const emit = defineEmits(["close"]);
@@ -86,7 +87,7 @@
       return;
     }
     tokenLoading.value = true;
-    const { data: verify, error } = await useFetch(`${config.public.api}/api/mfaGenerate`, {
+    const { data: verify, error } = await apiRequest(`${config.public.api}/api/mfaGenerate`, {
       method: "POST",
       headers: {
         authorization: localStorage.getItem("token"),
@@ -137,7 +138,7 @@
   }
 
   async function loadData() {
-    const { data: totp, error } = await useFetch(`${config.public.api}/api/mfaGenerate`, {
+    const { data: totp, error } = await apiRequest(`${config.public.api}/api/mfaGenerate`, {
         method: "GET",
         headers: {
             authorization: `${localStorage.getItem("token")}`,

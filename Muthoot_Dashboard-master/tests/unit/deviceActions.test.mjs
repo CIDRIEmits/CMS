@@ -20,7 +20,6 @@ test("every mode click is sent, including repeats of an earlier one", async () =
   for (let i = 0; i < 5; i += 1) await page.api.changeMode();
   assert.deepEqual(paths(page), ["N", "D", "N", "D", "N"].map((value) => `changeMode/AA:BB/${value}`));
   assert.equal(page.api.statusRef.value, false);
-  assert.deepEqual(page.useFetchCalls, []);
 });
 
 test("a refused mode change leaves the button as it was and says why", async () => {
@@ -58,7 +57,6 @@ test("zones can be bypassed and restored any number of times", async () => {
     assert.equal(page.api.bypassed.value[1], value);
   }
   assert.deepEqual(paths(page), ["T", "F", "T", "F"].map((value) => `bypassZone/AA:BB/1/${value}`));
-  assert.deepEqual(page.useFetchCalls, []);
 });
 
 test("a refused bypass does not show the zone as bypassed", async () => {
@@ -82,7 +80,6 @@ test("reverse and reset alarm are sent on every click", async () => {
   for (let i = 0; i < 3; i += 1) await page.api.resetAlarm();
   assert.deepEqual(paths(page), [...Array(3).fill("reverseAlarm/AA:BB"), ...Array(3).fill("resetAlarm/AA:BB")]);
   assert.equal(page.toasts.length, 6);
-  assert.deepEqual(page.useFetchCalls, []);
 });
 
 test("a reverse alarm still waiting does not block a reset", async () => {

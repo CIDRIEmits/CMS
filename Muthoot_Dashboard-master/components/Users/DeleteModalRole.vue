@@ -28,6 +28,7 @@
 </template>
 
 <script setup>
+import { apiRequest } from "~/utils/apiRequest.mjs";
 import { useNotificationsStore } from '~/store/notifications';
 const config = useRuntimeConfig();
 const loading = ref(false);
@@ -40,7 +41,7 @@ const dropDownToggle = (role) => {
 };
 const handleSubmit = async () => {
   loading.value = true;
-  const { data, error } = await useFetch(`${config.public.api}/api/roles`, {
+  const { data, error } = await apiRequest(`${config.public.api}/api/roles`, {
     method: "DELETE",
     body: JSON.stringify(selectedRole),
     headers: {

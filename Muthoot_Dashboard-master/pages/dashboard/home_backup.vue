@@ -104,6 +104,7 @@
   </div>
 </template>
 <script setup>
+import { apiRequest } from "~/utils/apiRequest.mjs";
 import { useNotificationsStore } from "@/store/notifications";
 const config = useRuntimeConfig();
 definePageMeta({
@@ -136,7 +137,7 @@ async function loadData() {
     data: items,
     refresh,
     error,
-  } = await useFetch(`${config.public.api}/api/status`, {
+  } = await apiRequest(`${config.public.api}/api/status`, {
     headers: {
       authorization: `${localStorage.getItem("token")}`,
     },

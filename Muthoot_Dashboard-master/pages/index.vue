@@ -131,6 +131,7 @@
   </div>
 </template>
 <script setup>
+import { apiRequest } from "~/utils/apiRequest.mjs";
 const config = useRuntimeConfig();
 useHead({
   title: `Finance-Guard CMS`,
@@ -185,7 +186,7 @@ async function handleSetPassword() {
       return;
     }
     loadingCheck.value = true;
-    const { data, error } = await useFetch(
+    const { data, error } = await apiRequest(
       `${config.public.api}/api/userPassword`,
       {
         method: "POST",
@@ -226,7 +227,7 @@ async function handleSetPassword() {
 async function handleTwoFA() {
   if (details.value.username && details.value.password) {
     loadingCheck.value = true;
-    const { data, error } = await useFetch(
+    const { data, error } = await apiRequest(
       `${config.public.api}/api/loginMFA`,
       {
         method: "POST",
@@ -264,7 +265,7 @@ async function handleTwoFA() {
 async function handleSubmit() {
   if (details.value.username && details.value.password) {
     loadingCheck.value = true;
-    const { data, error } = await useFetch(`${config.public.api}/api/login`, {
+    const { data, error } = await apiRequest(`${config.public.api}/api/login`, {
       method: "POST",
       body: JSON.stringify(details.value),
       headers: {

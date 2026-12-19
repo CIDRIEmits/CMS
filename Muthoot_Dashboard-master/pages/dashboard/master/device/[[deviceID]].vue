@@ -98,6 +98,7 @@
   </div>
 </template>
 <script setup>
+import { apiRequest } from "~/utils/apiRequest.mjs";
 import zones from "~/data/zones";
 import { useNotificationsStore } from "@/store/notifications";
 
@@ -109,6 +110,8 @@ useHead({
 });
 const route = useRoute();
 const deviceID = route.params.deviceID;
+// The "+" button opens this page without an ID.
+const isNewDevice = !deviceID || deviceID === "new";
 const index = ref(1);
 const router = useRouter();
 const notification = useNotificationsStore();
@@ -168,7 +171,7 @@ async function submitFormFinal(value) {
   deleteOption.value = false;
   if (value.toLowerCase() === "yes") {
     //Call Delete Function
-    const { data: response, error } = await useFetch(
+    const { data: response, error } = await apiRequest(
       `${config.public.api}/api/device/${deviceID}`,
       {
         method: "DELETE",
@@ -177,24 +180,60 @@ async function submitFormFinal(value) {
         },
       }
     );
-    if (response && response.value.statusCode === 200) {
+    if (response.value?.statusCode === 200) {
       add({
         title: "Old Device Deleted",
         text: `Old Device Was Deleted Successfully.`,
       });
     } else {
       popup.value.update(
-        `Error ${error.value.statusCode} : ${error.value.statusMessage}`,
+        `Error ${error.value.statusCode} : ${error.value.data?.statusMessage || error.value.statusMessage}`,
         "red"
       );
+      submitting.value = false;
+      return;
     }
   }
   trueSubmit();
 }
 
+const compactId = (id) => String(id ?? "").replace(/[\s:-]/g, "").toUpperCase();
+
+// Saving replaces any record with the same Device ID, so a new device must not reuse one.
+async function newDeviceProblem(id) {
+  const { data: master } = await apiRequest(`${config.public.api}/api/master`, {
+    headers: {
+      authorization: `${localStorage.getItem("token")}`,
+    },
+  });
+  if (master.value?.statusCode !== 200) {
+    return "Could not check whether this Device ID is already registered. Nothing was saved.";
+  }
+  const existing = master.value.data.devices.find((device) => compactId(device.Device_ID) === compactId(id));
+  if (!existing) return null;
+  return `This Device ID is already registered${existing.Branch_Code ? ` to branch ${existing.Branch_Code}` : ""}. Open it from Master to change it.`;
+}
+
 async function submitForm() {
+  const id = data.value.device.Device_ID?.trim();
+  if (!id) {
+    popup.value.update("Enter the Device ID.", "red");
+    return;
+  }
+  if (isNewDevice) {
+    if (submitting.value) return;
+    submitting.value = true;
+    const problem = await newDeviceProblem(id);
+    if (problem) {
+      popup.value.update(problem, "red");
+    } else {
+      await trueSubmit();
+    }
+    submitting.value = false;
+    return;
+  }
   submitting.value = true;
-  if (data.value.device.Device_ID.toLowerCase() !== deviceID.toLowerCase()) {
+  if (id.toLowerCase() !== deviceID.toLowerCase()) {
     deleteOption.value = true;
     return;
   } else {
@@ -205,7 +244,7 @@ async function submitForm() {
 }
 
 async function trueSubmit() {
-  const { data: response, error } = await useFetch(
+  const { data: response, error } = await apiRequest(
     `${config.public.api}/api/device`,
     {
       method: "POST",
@@ -215,7 +254,7 @@ async function trueSubmit() {
       body: JSON.stringify(data.value),
     }
   );
-  if (response && response.value.statusCode === 200) {
+  if (response.value?.statusCode === 200) {
     add({
       title: "Device Added",
       text: `Device Added Successfully. Redirecting...`,
@@ -225,14 +264,14 @@ async function trueSubmit() {
     }, 2000);
   } else {
     popup.value.update(
-      `Error ${error.value.statusCode} : ${error.value.statusMessage}`,
+      `Error ${error.value.statusCode} : ${error.value.data?.statusMessage || error.value.statusMessage}`,
       "red"
     );
   }
 }
 
 async function loadData() {
-  const { data: data2, error: error2 } = await useFetch(
+  const { data: data2, error: error2 } = await apiRequest(
     `${config.public.api}/api/branch/config/getDropDowns`,
     {
       headers: {
@@ -240,15 +279,15 @@ async function loadData() {
       },
     }
   );
-  if (data2.value.statusCode === 200) {
+  if (data2.value?.statusCode === 200) {
     statusReasons.value = data2.value.data.statusReasons || [];
     providers.value = data2.value.data.providers || [];
     console.log(data2.value.data);
   }
-  if (!deviceID || deviceID === "new") {
+  if (isNewDevice) {
     loading.value = false;
   } else {
-    const { data: device, error } = await useFetch(
+    const { data: device, error } = await apiRequest(
       `${config.public.api}/api/device/${deviceID}`,
       {
         headers: {
@@ -259,7 +298,7 @@ async function loadData() {
     if (error.value) {
       if (error.value.statusCode === 404) {
         data.value.device.Device_ID = deviceID.toUpperCase();
-        data.value.device.Zones = zones;
+        data.value.device.Zones = [...zones];
         loading.value = false;
       } else {
       }
@@ -277,11 +316,12 @@ async function loadData() {
       loading.value = false;
     }
   }
-  if (!data.value.device.Device_ID) {
+  if (!isNewDevice && !data.value.device.Device_ID) {
     data.value.device.Device_ID = deviceID.toUpperCase();
   }
   if (!data.value.device.Zones) {
-    data.value.device.Zones = zones;
+    // A copy: renaming a zone here must not change the app's default names.
+    data.value.device.Zones = [...zones];
   }
 }
 loadData();

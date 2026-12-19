@@ -10,9 +10,13 @@
   </div>
 </template>
 <script setup>
+import { apiRequest } from "~/utils/apiRequest.mjs";
 import moment from "moment";
+import { useNotificationsStore } from "@/store/notifications";
 const { height } = defineProps({ height: { type: [String, Number], default: "160px" } });
 const config = useRuntimeConfig();
+const router = useRouter();
+const { add } = useNotificationsStore();
 const realtimeChart = ref(null);
 const oldDate = moment().subtract(30, 'days');
 const days = Array.from({ length: 30 }, (v, i) => oldDate.add(1, 'days').startOf('day').toISOString());
@@ -92,7 +96,7 @@ const chartOptions = {
   },
 };
 async function loadData() {
-    const { data, error } = await useFetch(
+    const { data, error } = await apiRequest(
       `${config.public.api}/api/offlineChart`,
       {
           headers: {

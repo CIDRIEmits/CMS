@@ -44,6 +44,7 @@
 import { useNotificationsStore } from "@/store/notifications";
 import Zones from "@/data/zones";
 const config = useRuntimeConfig();
+const router = useRouter();
 definePageMeta({
   layout: "dashboard",
 });

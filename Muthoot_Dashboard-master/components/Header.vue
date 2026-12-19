@@ -114,6 +114,7 @@
   </div>
 </template>
 <script setup>
+import { apiRequest } from "~/utils/apiRequest.mjs";
 import { useNotificationsStore } from "~/store/notifications";
 import { hasPermission } from "~/utils/permissions.mjs";
 
@@ -138,7 +139,7 @@ function goto(path) {
   router.push(path);
 }
 const loadNotification = async () => {
-  const { data, error } = await useFetch(
+  const { data, error } = await apiRequest(
     `${config.public.api}/api/notifications${filterRequest.value}`,
     {
       headers: {
@@ -164,7 +165,7 @@ async function loadMore() {
   loadMoreDrop.value = !loadMoreDrop.value;
   pageNumber.value++;
   let requestQuery = `?page[size]=5&page[number]=${pageNumber.value}`;
-  const { data, error } = await useFetch(
+  const { data, error } = await apiRequest(
     `${config.public.api}/api/notifications${requestQuery}`,
     {
       headers: {

@@ -59,6 +59,7 @@
   </div>
 </template>
 <script setup>
+import { apiRequest } from "~/utils/apiRequest.mjs";
 import { useNotificationsStore } from "@/store/notifications";
 import { isVisibleOnStatusList } from "@/utils/statusVisibility";
 const config = useRuntimeConfig();
@@ -125,7 +126,7 @@ function search(param) {
 
 async function loadData(raw = false, unregistered=false) {
   loading.value = true;
-  const { data: devices, error } = await useFetch(
+  const { data: devices, error } = await apiRequest(
     `${config.public.api}/api/status` + (raw ? '?raw=true' : ''),
     {
       headers: {

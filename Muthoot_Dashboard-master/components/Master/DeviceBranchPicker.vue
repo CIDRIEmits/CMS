@@ -62,6 +62,7 @@
   </div>
 </template>
 <script setup>
+import { apiRequest } from "~/utils/apiRequest.mjs";
 import { useNotificationsStore } from "@/store/notifications";
 const { code, name } = defineProps(["code", "name"]);
 const emit = defineEmits(["update", "update2"]);
@@ -82,7 +83,7 @@ function sendUpdate(value) {
 }
 
 async function loadData() {
-  const {data: branchesData, error: branchesError} = await useFetch(`${config.public.api}/api/master?noDevice=true`, {
+  const {data: branchesData, error: branchesError} = await apiRequest(`${config.public.api}/api/master?noDevice=true`, {
     headers: {
       authorization: `${localStorage.getItem("token")}`,
     }

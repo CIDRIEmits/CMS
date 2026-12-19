@@ -47,6 +47,7 @@
   </div>
 </template>
 <script setup>
+import { apiRequest } from "~/utils/apiRequest.mjs";
 import { useNotificationsStore } from "@/store/notifications";
 
 definePageMeta({
@@ -115,14 +116,14 @@ async function submitForm() {
     submitting.value = false;
     return;
   }
-  const { data: response, error } = await useFetch(`${config.public.api}/api/branch`, {
+  const { data: response, error } = await apiRequest(`${config.public.api}/api/branch`, {
     method: "POST",
     headers: {
       authorization: `${localStorage.getItem("token")}`,
     },
     body: JSON.stringify(data.value),
   });
-  if(response && response.value.statusCode === 200) {
+  if(response.value?.statusCode === 200) {
     add({ 
       title: 'Branch Added',
       text: `Branch Added Successfully. Redirecting...`,
@@ -131,7 +132,7 @@ async function submitForm() {
       router.push("/dashboard/master");
     }, 2000);
   } else {
-    popup.value.update(`Error ${error.value.statusCode} : ${error.value.statusMessage}`, "red");
+    popup.value.update(`Error ${error.value.statusCode} : ${error.value.data?.statusMessage || error.value.statusMessage}`, "red");
     submitting.value = false;
   }
 }
@@ -140,7 +141,7 @@ async function loadData() {
   if (!code || code === "new") {
     loading.value = false;
   } else {
-    const { data: device, error } = await useFetch(`${config.public.api}/api/branch/${code}`, {
+    const { data: device, error } = await apiRequest(`${config.public.api}/api/branch/${code}`, {
       headers: {
         authorization: `${localStorage.getItem("token")}`,
       }

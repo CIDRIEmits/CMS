@@ -59,6 +59,7 @@
 </template>
 
 <script setup>
+import { apiRequest } from "~/utils/apiRequest.mjs";
 import { useNotificationsStore } from "@/store/notifications";
 const config = useRuntimeConfig();
 const loading = ref(false);
@@ -94,7 +95,7 @@ const handleSubmit = async () => {
     loading.value = false;
     return;
   }
-  const { data, error } = await useFetch(`${config.public.api}/api/roles`, {
+  const { data, error } = await apiRequest(`${config.public.api}/api/roles`, {
     method: editMode ? "PATCH" : "POST",
     body: JSON.stringify({
       name: details.value.name,

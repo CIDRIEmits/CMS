@@ -333,6 +333,7 @@
   </div>
 </template>
 <script setup>
+import { apiRequest } from "~/utils/apiRequest.mjs";
 import { useNotificationsStore } from "@/store/notifications";
 import { deviceCommand, deviceRequest } from "~/utils/deviceAction.mjs";
 import { hasPermission } from "~/utils/permissions.mjs";
@@ -432,7 +433,7 @@ async function getCheck() {
 
 async function loadData() {
   console.log("item", item?.mac_id)
-  const { data: device, error } = await useFetch(
+  const { data: device, error } = await apiRequest(
     `${config.public.api}/api/status/${item?.mac_id || item}`,
     {
       headers: {

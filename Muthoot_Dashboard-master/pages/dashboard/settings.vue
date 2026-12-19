@@ -163,6 +163,7 @@
   </div>
 </template>
 <script setup>
+import { apiRequest } from "~/utils/apiRequest.mjs";
 import { useNotificationsStore } from "@/store/notifications";
 const config = useRuntimeConfig();
 definePageMeta({
@@ -194,7 +195,7 @@ const passEightRegex = new RegExp(".{8,}");
 async function submit(type) {
   submitting.value = true;
   if (type === "Name") {
-    const { data, error } = await useFetch(`${config.public.api}/api/user`, {
+    const { data, error } = await apiRequest(`${config.public.api}/api/user`, {
       method: "POST",
       headers: {
         authorization: `${localStorage.getItem("token")}`,
@@ -260,7 +261,7 @@ async function submit(type) {
       );
       return;
     }
-    const { data, error } = await useFetch(
+    const { data, error } = await apiRequest(
       `${config.public.api}/api/userPassword`,
       {
         method: "POST",
@@ -292,7 +293,7 @@ async function submit(type) {
 }
 
 async function loadData() {
-  const { data: user, error } = await useFetch(
+  const { data: user, error } = await apiRequest(
     `${config.public.api}/api/user`,
     {
       headers: {

@@ -184,6 +184,7 @@
   </div>
 </template>
 <script setup>
+import { apiRequest } from "~/utils/apiRequest.mjs";
 import { useNotificationsStore } from "@/store/notifications";
 const config = useRuntimeConfig();
 definePageMeta({
@@ -278,14 +279,14 @@ async function handleDeleteConfirm(value) {
       ? `${config.public.api}/api/device/${data.Device_ID}`
       : `${config.public.api}/api/branch/${data.Code}`;
       
-    const { data: response, error } = await useFetch(url, {
+    const { data: response, error } = await apiRequest(url, {
       method: "DELETE",
       headers: {
         authorization: `${localStorage.getItem("token")}`,
       },
     });
 
-    if (response && response.value.statusCode === 200) {
+    if (response.value?.statusCode === 200) {
       add({
         title: `${type === 'device' ? 'Device' : 'Branch'} Deleted`,
         text: `The ${type} was successfully deleted.`,
@@ -295,7 +296,7 @@ async function handleDeleteConfirm(value) {
     } else {
       add({
         title: "Error",
-        text: error.value?.statusMessage || "Failed to delete",
+        text: error.value?.data?.statusMessage || error.value?.statusMessage || "Failed to delete",
         color: "red"
       });
     }
@@ -336,7 +337,7 @@ function branchLocator(device) {
 }
 
 async function loadData() {
-  const { data, error } = await useFetch(`${config.public.api}/api/master`, {
+  const { data, error } = await apiRequest(`${config.public.api}/api/master`, {
     headers: {
       Authorization: `${localStorage.getItem("token")}`,
     },

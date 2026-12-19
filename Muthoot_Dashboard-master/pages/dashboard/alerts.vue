@@ -6,6 +6,10 @@
         class="flex h-14 bg-new-blue/10 m-4 rounded-lg items-center pl-4 pr-8 justify-between"
       ></div>
     </div>
+    <!-- Never show zero counts for data that was not loaded: it reads as "all clear". -->
+    <div v-else-if="loadFailed" role="alert" class="text-white/80 font-montserrat text-center py-24 px-8">
+      Alerts could not be loaded. Reload the page to try again.
+    </div>
     <div v-else class="flex flex-col h-full w-full text-white gap-4 pb-16">
       <div
         :class="`${
@@ -108,6 +112,7 @@
 import { useNotificationsStore } from "@/store/notifications";
 import Zones from "@/data/zones";
 const config = useRuntimeConfig();
+const router = useRouter();
 definePageMeta({
   layout: "dashboard",
 });
@@ -120,7 +125,8 @@ const notification = useNotificationsStore();
 const { add } = notification;
 const popup = ref(null);
 
-const data = ref(null);
+const data = ref([]);
+const loadFailed = ref(false);
 let zoneGauge = ref([]);
 const loading = ref(true);
 const userTasks = ref([]);
@@ -304,6 +310,7 @@ async function loadData() {
       text: error.data?.statusMessage || error.statusMessage || error.message || "Could not load alert data.",
       color: "red",
     });
+    loadFailed.value = true;
     loading.value = false;
     return;
   }
@@ -313,6 +320,7 @@ async function loadData() {
       text: items?.statusMessage || "The alert API returned no data.",
       color: "red",
     });
+    loadFailed.value = true;
     loading.value = false;
     return;
   }
@@ -322,6 +330,7 @@ async function loadData() {
       text: taskData?.statusMessage || "The task API returned incomplete data.",
       color: "red",
     });
+    loadFailed.value = true;
     loading.value = false;
     return;
   }
