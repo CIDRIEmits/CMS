@@ -1,17 +1,20 @@
 <template>
   <div
     :class="`w-14 ${
-      isDisabled ? `cursor-not-allowed` : `cursor-pointer`
+      isDisabled ? `cursor-not-allowed opacity-50` : `cursor-pointer`
     } relative transition duration-300 ease-in-out h-8 flex items-center rounded-full ${
-      toggled
+      enabled
         ? `bg-m-green/30 hover:bg-discortics-blue-light/90`
         : `bg-white/10 ${isDisabled ? '' : 'hover:bg-frosty-button-hover'}`
     }`"
-    @click="() => isDisabled || toggle()"
+    role="switch"
+    :aria-checked="Boolean(enabled)"
+    :aria-disabled="Boolean(isDisabled)"
+    @click="toggle"
   >
     <div
       :class="`p-px flex justify-center items-center transition duration-300 ease-in-out transform absolute w-5 h-5 rounded-full ${
-        toggled
+        enabled
           ? 'translate-x-6 absolute bg-m-green'
           : 'translate-x-1 bg-gray-400'
       } left-1 top-1 bottom-1 my-auto`"
@@ -19,23 +22,10 @@
   </div>
 </template>
 <script setup>
-const { enabled, isDisabled } = defineProps(["enabled", "isDisabled"]);
-let toggled = ref(enabled);
+const props = defineProps(["enabled", "isDisabled"]);
 const emit = defineEmits(["update"]);
-function emitUpdate() {
-  emit("update", toggled.value);
-}
+// Shows only what the parent passes in, so it does not move until the action succeeds.
 function toggle() {
-  toggled.value = !toggled.value;
-  emitUpdate();
-}
-function toggleOn() {
-  toggled.value = true;
-}
-function toggleOff() {
-  toggled.value = false;
-}
-function getState() {
-  return toggled.value;
+  if (!props.isDisabled) emit("update", !props.enabled);
 }
 </script>

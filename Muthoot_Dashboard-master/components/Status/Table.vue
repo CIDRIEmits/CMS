@@ -62,7 +62,9 @@
           <td>
             <CommonToggle
               class="my-1"
-              :enabled="data['Z' + (index + 1) + '_bp'] && data['Z' + (index + 1) + '_bp'] !== '0'"
+              :enabled="bypassed[index + 1]"
+              :isDisabled="!canBypass || busy[index + 1]"
+              :title="canBypass ? '' : 'You do not have permission to bypass zones'"
               @update="(value) => bypassToggle(index+1, value)"
             />
           </td>
@@ -79,7 +81,11 @@
 </template>
 <script setup>
 import Zones from "@/data/zones";
+import { useNotificationsStore } from "@/store/notifications";
+import { deviceCommand } from "~/utils/deviceAction.mjs";
+import { hasPermission } from "~/utils/permissions.mjs";
 const config = useRuntimeConfig();
+const notifications = useNotificationsStore();
     
 const { data } = defineProps(["data"]);
 const zoneNames = data?.device?.Zones || Zones;
@@ -95,11 +101,24 @@ const zones = ref(
   )
 );
 
+const canBypass = hasPermission(localStorage.getItem("permissions"), "BypassZone");
+const bypassed = ref(Object.fromEntries(zones.value.map((i) => {
+  const reported = data?.[`Z${i + 1}_bp`];
+  return [i + 1, Boolean(reported) && reported !== "0"];
+})));
+const busy = ref({});
+
 async function bypassToggle(zoneNo, value) {
-      const { data2, error } = await useFetch( `${config.public.api}/api/bypassZone/${data.mac_id}/${zoneNo}/${value ? 'T' : 'F' }`, {
-          headers: {
-              authorization: `${localStorage.getItem("token")}`,
-          },
-      });
+  if (!canBypass || busy.value[zoneNo]) return;
+  busy.value[zoneNo] = true;
+  const sent = await deviceCommand({
+    fetcher: $fetch,
+    url: `${config.public.api}/api/bypassZone/${data.mac_id}/${zoneNo}/${value ? "T" : "F"}`,
+    token: localStorage.getItem("token"),
+    notify: (message) => notifications.add(message),
+    sent: `${value ? "Bypass" : "Remove bypass"} for zone ${zoneNo} was sent to the panel.`,
+  });
+  if (sent) bypassed.value[zoneNo] = value;
+  busy.value[zoneNo] = false;
 }
 </script>

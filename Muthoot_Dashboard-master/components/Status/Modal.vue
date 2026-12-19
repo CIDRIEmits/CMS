@@ -149,7 +149,8 @@
               <span class="">Access Code:</span>
               <button
                 @click="getAccessCode()"
-                class="px-6 py-3 bg-white/10 hover:bg-white/20 text-white text-sm rounded cursor-pointer w-[120px] flex justify-center items-center"
+                :disabled="!canViewCode || loadingAccess"
+                class="px-6 py-3 bg-white/10 hover:bg-white/20 text-white text-sm rounded cursor-pointer w-[120px] flex justify-center items-center disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <SVGLoading v-if="loadingAccess" />
                 <h1 v-else>View Code</h1>
@@ -157,18 +158,22 @@
             </div>
             <div class="px-4 gap-2 flex items-center justify-between my-2 w-full">
               <div class="flex w-1/2">
-                <span
+                <button
+                  type="button"
                   @click="reverseAlarm"
-                  class="w-full cursor-pointer text-center py-3 bg-m-yellow/10 hover:bg-m-yellow/30 text-m-yellow rounded text-sm"
-                  >Reverse Alarm</span
-                >
+                  :disabled="!canReverse || sendingReverse"
+                  :title="canReverse ? '' : 'You do not have permission to reverse the alarm'"
+                  class="w-full cursor-pointer text-center py-3 bg-m-yellow/10 hover:bg-m-yellow/30 text-m-yellow rounded text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                >Reverse Alarm</button>
               </div>
               <div class="flex w-1/2">
-                <span
+                <button
+                  type="button"
                   @click="resetAlarm"
-                  class="w-full cursor-pointer text-center py-3 bg-m-yellow/10 hover:bg-m-yellow/30 text-m-yellow rounded text-sm"
-                  >Reset Alarm</span
-                >
+                  :disabled="!canReset || sendingReset"
+                  :title="canReset ? '' : 'You do not have permission to reset the alarm'"
+                  class="w-full cursor-pointer text-center py-3 bg-m-yellow/10 hover:bg-m-yellow/30 text-m-yellow rounded text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                >Reset Alarm</button>
               </div>
             </div>
             <div
@@ -329,6 +334,8 @@
 </template>
 <script setup>
 import { useNotificationsStore } from "@/store/notifications";
+import { deviceCommand, deviceRequest } from "~/utils/deviceAction.mjs";
+import { hasPermission } from "~/utils/permissions.mjs";
 import moment from 'moment';
 const { item, dropOpen } = defineProps(["item", "dropOpen"]);
 const emit = defineEmits(["dropDown"]);
@@ -345,6 +352,23 @@ const loading = ref(true);
 const showAccess = ref(false);
 const accessCode = ref("");
 const accessElement = ref(null);
+const sendingReverse = ref(false);
+const sendingReset = ref(false);
+const permissions = localStorage.getItem("permissions");
+const canViewCode = hasPermission(permissions, "AccessCode");
+const canViewPassword = hasPermission(permissions, "NetworkPassword");
+const canReverse = hasPermission(permissions, "ReverseAlarm");
+const canReset = hasPermission(permissions, "ResetAlarm");
+
+const deviceUrl = (action) => `${config.public.api}/api/${action}/${item?.mac_id || item}`;
+const readDevice = (action) => deviceRequest($fetch, deviceUrl(action), localStorage.getItem("token"));
+const sendDevice = (action, sent) => deviceCommand({
+  fetcher: $fetch,
+  url: deviceUrl(action),
+  token: localStorage.getItem("token"),
+  notify: add,
+  sent,
+});
 
 function copy(){
      if(document === undefined) return;
@@ -364,62 +388,46 @@ function dateToDDMMYYYY(date) {
 }
 
 async function getAccessCode() {
-  loadingAccess.value = !loadingAccess.value;
-  const { data: code, error } = await useFetch(config.public.api + "/api/accessCode/"+ (item?.mac_id || item), {
-    headers: {
-      authorization: `${localStorage.getItem("token")}`,
-    },
-  });
-  if (error && error.value) {
-    add({ 
-      title: 'Error',
-      text: `Error while fetching access code`,
-      color: 'red'
-    });
+  if (!canViewCode || loadingAccess.value) return;
+  loadingAccess.value = true;
+  const result = await readDevice("accessCode");
+  loadingAccess.value = false;
+  if (!result.ok) {
+    add({ title: "Error", text: result.message, color: "red" });
     return;
   }
-  accessCode.value = code.value.data.code;
+  accessCode.value = result.data.code;
   showAccess.value = true;
-  loadingAccess.value = !loadingAccess.value;
-
 }
 
 async function reverseAlarm() {
-    const { data, error } = await useFetch( `${config.public.api}/api/reverseAlarm/${item?.mac_id || item}`, {
-        headers: {
-            authorization: `${localStorage.getItem("token")}`,
-        },
-    });
-    // statusRef.value = !statusRef.value;
+  if (!canReverse || sendingReverse.value) return;
+  sendingReverse.value = true;
+  await sendDevice("reverseAlarm", "Reverse Alarm was sent to the panel.");
+  sendingReverse.value = false;
 }
 
 async function resetAlarm() {
-    const { data, error } = await useFetch( `${config.public.api}/api/resetAlarm/${item?.mac_id || item}`, {
-        headers: {
-            authorization: `${localStorage.getItem("token")}`,
-        },
-    });
-    // statusRef.value = !statusRef.value;
+  if (!canReset || sendingReset.value) return;
+  sendingReset.value = true;
+  await sendDevice("resetAlarm", "Reset Alarm was sent to the panel.");
+  sendingReset.value = false;
 }
 
 async function getPassword() {
-  loadingPassword.value = !loadingPassword.value;
-  const { data: code, error } = await useFetch(config.public.api + "/api/password/" + (item?.mac_id || item), {
-    headers: {
-        authorization: `${localStorage.getItem("token")}`,
-    },
-  });
-  loadingPassword.value = !loadingPassword.value;
+  if (!canViewPassword || loadingPassword.value) return;
+  loadingPassword.value = true;
+  const result = await readDevice("password");
+  loadingPassword.value = false;
+  if (!result.ok) add({ title: "Error", text: result.message, color: "red" });
 }
 
 async function getCheck() {
-  loadingCheck.value = !loadingCheck.value;
-  const { data: code, error } = await useFetch(config.public.api + "/api/lastChecked/" + (item?.mac_id || item), {
-    headers: {
-      authorization: `${localStorage.getItem("token")}`,
-    },
-  });
-  loadingCheck.value = !loadingCheck.value;
+  if (loadingCheck.value) return;
+  loadingCheck.value = true;
+  const result = await readDevice("lastChecked");
+  loadingCheck.value = false;
+  if (!result.ok) add({ title: "Error", text: result.message, color: "red" });
 }
 
 async function loadData() {

@@ -3,11 +3,14 @@ import vm from "node:vm";
 import { parse, compileScript } from "@vue/compiler-sfc";
 import { ref, computed, watch, nextTick } from "vue";
 import { hasPermission } from "../../utils/permissions.mjs";
+import { deviceCommand, deviceRequest } from "../../utils/deviceAction.mjs";
 
-export async function loadPage(file, { request, permissions = "Administrator,", query = {} } = {}) {
+export async function loadPage(file, { request, permissions = "Administrator,", query = {}, props = {} } = {}) {
   const calls = [];
   const redirects = [];
   const timers = [];
+  const toasts = [];
+  const useFetchCalls = [];
   const route = { query };
   const fetch = async (url, options) => {
     calls.push({ url, options });
@@ -15,7 +18,8 @@ export async function loadPage(file, { request, permissions = "Administrator,", 
   };
   const runtime = {
     ref, computed, watch, nextTick, URLSearchParams, hasPermission,
-    Filters: {}, useNotificationsStore: () => ({ add() {} }),
+    Filters: {}, useNotificationsStore: () => ({ add: (toast) => toasts.push(toast) }),
+    deviceCommand, deviceRequest, Zones: [], __props: props,
     useRuntimeConfig: () => ({ public: { api: "http://fixture" } }),
     useRouter: () => ({ push: (path) => redirects.push(path) }),
     useRoute: () => route,
@@ -24,6 +28,7 @@ export async function loadPage(file, { request, permissions = "Administrator,", 
     localStorage: { getItem: (key) => key === "permissions" ? permissions : "fixture-token" },
     $fetch: fetch,
     useFetch: async (url, options) => {
+      useFetchCalls.push(url);
       try { return { data: ref(await fetch(url, options)), error: ref(null) }; }
       catch (error) { return { data: ref(null), error: ref(error) }; }
     },
@@ -37,8 +42,8 @@ export async function loadPage(file, { request, permissions = "Administrator,", 
   const source = await readFile(new URL(`../../${file}`, import.meta.url), "utf8");
   const { descriptor } = parse(source.replace(/^load(?:Data|Counters)\(\);\r?$/gm, ""));
   const script = compileScript(descriptor, { id: file }).content
-    .replace(/^import .*;\r?\n/gm, "")
+    .replace(/^[ \t]*import .*;\r?\n/gm, "")
     .replace("export default", "const component =");
-  const api = vm.runInNewContext(`${script}\ncomponent.setup({}, { expose() {} })`, runtime);
-  return { api, calls, redirects, timers, route };
+  const api = vm.runInNewContext(`${script}\ncomponent.setup(__props, { expose() {} })`, runtime);
+  return { api, calls, redirects, timers, route, toasts, useFetchCalls };
 }
